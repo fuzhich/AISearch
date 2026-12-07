@@ -649,10 +649,6 @@ main {
   max-width: none;
 }
 
-.workspace.with-pane .materials-dock {
-  display: none;
-}
-
 .composer-bar {
   position: fixed;
   bottom: 20px;
