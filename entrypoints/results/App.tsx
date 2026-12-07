@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { browser } from 'wxt/browser';
-import { INTENT_LABELS, type ContentItem, type IntentResult, type SearchResult } from '../../core/types';
+import type { ContentItem, Intent, IntentResult, SearchResult } from '../../core/types';
 import type { AnswerResult } from '../../core/answer/generate';
 import { buildSections } from '../../core/render/sections';
-import { clearMemory } from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
 import { AIAnswerCard } from '../../ui/AIAnswerCard';
 import { MemoryChat } from '../../ui/MemoryChat';
@@ -13,8 +12,20 @@ import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
 import { LinkCard } from '../../ui/LinkCard';
 
-type Stage = 'idle' | 'classifying' | 'searching' | 'done' | 'error';
 type Panel = 'memory' | 'settings' | null;
+
+interface Turn {
+  id: number;
+  query: string;
+  status: 'loading' | 'done' | 'error';
+  error?: string;
+  intent?: IntentResult;
+  items?: ContentItem[];
+  searchErrors?: SearchResult['errors'];
+  answer?: AnswerResult;
+  answerLoading: boolean;
+  answerError?: string;
+}
 
 const initialParams = new URLSearchParams(location.search);
 const initialQuery = initialParams.get('q')?.trim() ?? '';
@@ -23,95 +34,88 @@ const initialPanel: Panel =
   initialPanelParam === 'memory' || initialPanelParam === 'settings' ? initialPanelParam : null;
 
 export default function App() {
-  const [query, setQuery] = useState(initialQuery);
-  const [input, setInput] = useState(initialQuery);
-  const [stage, setStage] = useState<Stage>(initialQuery ? 'classifying' : 'idle');
-  const [intentResult, setIntentResult] = useState<IntentResult | null>(null);
-  const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
-  const [error, setError] = useState('');
-  const [memoryCleared, setMemoryCleared] = useState(false);
-  const [showContext, setShowContext] = useState(false);
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [input, setInput] = useState('');
   const [panel, setPanel] = useState<Panel>(initialPanel);
   const [memoryVersion, setMemoryVersion] = useState(0);
-  const [answer, setAnswer] = useState<AnswerResult | null>(null);
-  const [answerLoading, setAnswerLoading] = useState(false);
-  const runId = useRef(0);
+  const turnSeq = useRef(0);
+  const startedRef = useRef(false);
+  const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!query) return;
-    void run(query);
+    if (startedRef.current) return;
+    startedRef.current = true;
+    if (initialQuery) void ask(initialQuery);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, []);
 
-  async function run(q: string) {
-    const id = ++runId.current;
-    setStage('classifying');
-    setError('');
-    setIntentResult(null);
-    setSearchResult(null);
-    setShowContext(false);
-    setAnswer(null);
-    setAnswerLoading(false);
+  useEffect(() => {
+    if (turns.length === 0) return;
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [turns.length]);
 
-    const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query: q });
-    if (id !== runId.current) return;
+  function updateTurn(id: number, patch: Partial<Turn>) {
+    setTurns((prev) => prev.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
+  }
+
+  async function ask(rawQuery: string) {
+    const query = rawQuery.trim();
+    if (!query) return;
+
+    setInput('');
+    const url = new URL(location.href);
+    url.searchParams.set('q', query);
+    history.replaceState(null, '', url.toString());
+
+    const id = ++turnSeq.current;
+    setTurns((prev) => [...prev, { id, query, status: 'loading', answerLoading: false }]);
+
+    const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query });
     if (!classifyResponse.ok) {
-      setError(classifyResponse.error);
-      setStage('error');
+      updateTurn(id, { status: 'error', error: classifyResponse.error });
       return;
     }
     const intent = classifyResponse.data;
-    setIntentResult(intent);
-    setStage('searching');
+    updateTurn(id, { intent });
 
-    const effectiveQuery = intent.rewrittenQuery?.trim() || q;
+    const effectiveQuery = intent.rewrittenQuery?.trim() || query;
     const searchResponse = await sendMessage<SearchResult>({
       type: 'search',
-      query: q,
+      query,
       effectiveQuery,
       intent: intent.intent,
     });
-    if (id !== runId.current) return;
     if (!searchResponse.ok) {
-      setError(searchResponse.error);
-      setStage('error');
+      updateTurn(id, { status: 'error', error: searchResponse.error });
       return;
     }
-    setSearchResult(searchResponse.data);
-    setStage('done');
     setMemoryVersion((version) => version + 1);
 
-    if (intent.answerable && q.trim().toLowerCase() !== 'demo') {
-      setAnswerLoading(true);
-      const answerResponse = await sendMessage<AnswerResult>({
-        type: 'answer',
-        query: q,
-        intent: intent.intent,
-        items: searchResponse.data.items,
-      });
-      if (id !== runId.current) return;
-      setAnswerLoading(false);
-      if (answerResponse.ok) setAnswer(answerResponse.data);
-    }
-  }
+    const isDemo = query.toLowerCase() === 'demo';
+    updateTurn(id, {
+      status: 'done',
+      items: searchResponse.data.items,
+      searchErrors: searchResponse.data.errors,
+      answerLoading: !isDemo,
+    });
+    if (isDemo) return;
 
-  function doSearch(rawQuery: string) {
-    const trimmed = rawQuery.trim();
-    if (!trimmed) return;
-    setInput(trimmed);
-    const url = new URL(location.href);
-    url.searchParams.set('q', trimmed);
-    history.replaceState(null, '', url.toString());
-    if (trimmed === query) {
-      void run(trimmed);
+    const answerResponse = await sendMessage<AnswerResult>({
+      type: 'answer',
+      query,
+      intent: intent.intent,
+      items: searchResponse.data.items,
+    });
+    if (answerResponse.ok) {
+      updateTurn(id, { answer: answerResponse.data, answerLoading: false });
     } else {
-      setQuery(trimmed);
+      updateTurn(id, { answerError: answerResponse.error, answerLoading: false });
     }
   }
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    doSearch(input);
+    void ask(input);
   }
 
   function selectPanel(next: Panel) {
@@ -122,21 +126,19 @@ export default function App() {
     history.replaceState(null, '', url.toString());
   }
 
-  function handleCite(index: number) {
-    const source = answer?.sources[index - 1];
-    if (!source || !searchResult) return;
-    const item = searchResult.items.find((entry) => entry.intent === 'article' && entry.url === source.url);
+  function handleCite(turn: Turn, index: number) {
+    const source = turn.answer?.sources[index - 1];
+    if (!source || !turn.items) return;
+    const item = turn.items.find((entry) => entry.intent === 'article' && entry.url === source.url);
     if (!item) return;
-    const element = document.getElementById(`result-${item.id}`);
+    const element = document.getElementById(`result-${turn.id}-${item.id}`);
     if (!element) return;
     element.scrollIntoView({ behavior: 'smooth', block: 'center' });
     element.classList.add('flash');
     window.setTimeout(() => element.classList.remove('flash'), 1600);
   }
 
-  const sections = intentResult && searchResult ? buildSections(intentResult.intent, searchResult.items) : [];
-  const contextQueries = intentResult?.contextQueries ?? [];
-  const usedMemoryIds = new Set(intentResult?.usedMemoryIds ?? []);
+  const busy = turns.some((turn) => turn.status === 'loading' || turn.answerLoading);
 
   return (
     <div className={`workspace ${panel ? 'with-pane' : ''}`}>
@@ -147,10 +149,10 @@ export default function App() {
             <input
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="输入你想找的内容…"
+              placeholder="和 AI 聊聊，或搜索任何内容…"
             />
             <button type="submit" className="primary">
-              搜索
+              发送
             </button>
           </form>
           <button
@@ -170,130 +172,75 @@ export default function App() {
         </header>
 
         <main>
-          {stage === 'idle' && (
+          {turns.length === 0 && (
             <div className="welcome">
-              <h1>开始搜索</h1>
+              <h1>有什么想知道的？</h1>
               <p>
-                输入任意内容：AISearch 会识别意图并统一渲染结果；问答型问题会在顶部直接给出 AI
-                回答。每次搜索都会自动记入 AI 记忆。
+                输入任何问题或关键词。AI 会先直接回答，再把搜索结果以卡片呈现在回答下方；每次搜索都会自动记入
+                AI 记忆。
               </p>
             </div>
           )}
 
-          {(answerLoading || answer) && (
-            <AIAnswerCard
-              loading={answerLoading}
-              result={answer}
-              onFollowUp={doSearch}
-              onCite={handleCite}
-            />
-          )}
-
-          {intentResult && (
-            <div className="intent-bar">
-              <span>识别意图</span>
-              <strong className="intent-chip">{INTENT_LABELS[intentResult.intent]}</strong>
-              <span className="intent-source">
-                {intentResult.source === 'llm' ? 'LLM 识别' : '规则识别'}
-              </span>
-              {intentResult.memoryRecorded && <span className="memory-badge">已记入记忆</span>}
-              {intentResult.usedContext && intentResult.rewrittenQuery && (
-                <button
-                  type="button"
-                  className="context-rewrite"
-                  onClick={() => setShowContext((prev) => !prev)}
-                  title="查看本次使用的上下文"
-                >
-                  已结合上文：「{intentResult.rewrittenQuery}」{showContext ? '▴' : '▾'}
-                </button>
-              )}
-              {intentResult.reason && <span className="intent-reason">{intentResult.reason}</span>}
-              <span className="intent-actions">
-                <button
-                  type="button"
-                  className="link"
-                  disabled={memoryCleared}
-                  onClick={() => {
-                    void clearMemory().then(() => {
-                      setMemoryCleared(true);
-                      setMemoryVersion((version) => version + 1);
-                    });
-                  }}
-                >
-                  {memoryCleared ? '记忆已清除' : '清除记忆'}
-                </button>
-              </span>
-            </div>
-          )}
-
-          {intentResult && showContext && contextQueries.length > 0 && (
-            <div className="context-panel">
-              <div className="context-title">
-                本次候选上下文（旧→新，共 {contextQueries.length} 条；LLM 选中的标记为「本次使用」）
-              </div>
-              <ol className="context-list">
-                {contextQueries.map((item, index) => {
-                  const used = usedMemoryIds.has(index + 1);
-                  return (
-                    <li key={`${index}-${item}`} className={used ? 'used' : ''}>
-                      {item}
-                      {used && <span className="used-tag">本次使用</span>}
-                    </li>
-                  );
-                })}
-              </ol>
-              <button type="button" className="link" onClick={() => selectPanel('memory')}>
-                查看 / 修改记忆 →
-              </button>
-            </div>
-          )}
-
-          {(stage === 'classifying' || stage === 'searching') && (
-            <div className="loading">
-              <span className="spinner" />
-              {stage === 'classifying' ? '正在识别搜索意图…' : '正在从各来源抓取内容…'}
-            </div>
-          )}
-
-          {stage === 'error' && <div className="notice error">出错了：{error}</div>}
-
-          {stage === 'done' && searchResult && (
-            <>
-              {sections.length === 0 && (
-                <div className="notice">
-                  没有找到结果。
-                  {searchResult.errors.length === 0 ? ' 试试输入 demo 查看渲染效果。' : ''}
+          <div className="chat-stream">
+            {turns.map((turn) => (
+              <div key={turn.id} className="chat-turn">
+                <div className="user-row">
+                  <div className="user-bubble">{turn.query}</div>
                 </div>
-              )}
 
-              {sections.map((section) => (
-                <section key={section.intent} className="section">
-                  <h2>
-                    {section.title}
-                    <span className="count">{section.items.length}</span>
-                  </h2>
-                  <div
-                    className={
-                      section.intent === 'image'
-                        ? 'image-grid'
-                        : section.intent === 'video'
-                          ? 'video-grid'
-                          : 'list'
-                    }
-                  >
-                    {section.items.map((item) => renderCard(item))}
+                <div className="ai-row">
+                  <div className="ai-avatar">✨</div>
+                  <div className="ai-body">
+                    {turn.status === 'loading' && (
+                      <div className="ai-thinking">
+                        <span className="spinner" />
+                        正在搜索并组织回答…
+                      </div>
+                    )}
+
+                    {turn.status === 'error' && <div className="notice error">出错了：{turn.error}</div>}
+
+                    {turn.status === 'done' && (
+                      <>
+                        {(turn.answerLoading || turn.answer || turn.answerError) && (
+                          <AIAnswerCard
+                            loading={turn.answerLoading}
+                            result={turn.answer ?? null}
+                            error={turn.answerError}
+                            onFollowUp={(question) => void ask(question)}
+                            onCite={(index) => handleCite(turn, index)}
+                          />
+                        )}
+
+                        {turn.items && turn.items.length > 0 && (
+                          <ResultSections
+                            items={turn.items}
+                            intent={turn.intent?.intent ?? 'article'}
+                            turnId={turn.id}
+                          />
+                        )}
+
+                        {turn.items && turn.items.length === 0 && !turn.searchErrors?.length && (
+                          <div className="notice">没有找到结果，可以换个说法再试。</div>
+                        )}
+
+                        {turn.searchErrors && turn.searchErrors.length > 0 && (
+                          <div className="source-errors">
+                            部分来源请求失败：
+                            {turn.searchErrors
+                              .map((entry) => `${entry.backend}（${entry.message}）`)
+                              .join('；')}
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
-                </section>
-              ))}
-
-              {searchResult.errors.length > 0 && (
-                <div className="source-errors">
-                  部分来源请求失败：
-                  {searchResult.errors.map((entry) => `${entry.backend}（${entry.message}）`).join('；')}
                 </div>
-              )}
-            </>
-          )}
+              </div>
+            ))}
+            <div ref={endRef} />
+          </div>
         </main>
       </div>
 
@@ -314,8 +261,8 @@ export default function App() {
             <div className="pane-body">
               <MemoryChat
                 refreshToken={memoryVersion}
-                searching={stage === 'classifying' || stage === 'searching'}
-                onSearch={doSearch}
+                searching={busy}
+                onSearch={(query) => void ask(query)}
               />
             </div>
           ) : (
@@ -327,8 +274,35 @@ export default function App() {
   );
 }
 
-function renderCard(item: ContentItem) {
-  const anchorId = `result-${item.id}`;
+function ResultSections({ items, intent, turnId }: { items: ContentItem[]; intent: Intent; turnId: number }) {
+  const sections = buildSections(intent, items);
+  return (
+    <>
+      {sections.map((section) => (
+        <section key={section.intent} className="section">
+          <h2>
+            {section.title}
+            <span className="count">{section.items.length}</span>
+          </h2>
+          <div
+            className={
+              section.intent === 'image'
+                ? 'image-grid'
+                : section.intent === 'video'
+                  ? 'video-grid'
+                  : 'list'
+            }
+          >
+            {section.items.map((item) => renderCard(item, turnId))}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function renderCard(item: ContentItem, turnId: number) {
+  const anchorId = `result-${turnId}-${item.id}`;
   switch (item.intent) {
     case 'article':
       return <ArticleCard key={item.id} id={anchorId} item={item} />;

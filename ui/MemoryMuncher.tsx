@@ -5,7 +5,13 @@ import {
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { addImageMemory, getImageMemories } from '../shared/memory';
+import { browser } from 'wxt/browser';
+import {
+  addImageMemory,
+  deleteImageMemory,
+  getImageMemories,
+  type ImageMemory,
+} from '../shared/memory';
 import { getMuncherPosition, saveMuncherPosition } from '../shared/storage';
 import { readImageDrag } from './drag';
 import './memory-muncher.css';
@@ -41,7 +47,8 @@ function clampPosition(x: number, y: number) {
 export function MemoryMuncher({ onSaved, onActivate }: Props) {
   const [position, setPosition] = useState(() => clampPosition(window.innerWidth - 96, 200));
   const [state, setState] = useState<MuncherState>('idle');
-  const [count, setCount] = useState(0);
+  const [images, setImages] = useState<ImageMemory[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [toast, setToast] = useState('');
   const dragDepth = useRef(0);
   const pointerDrag = useRef<{
@@ -57,9 +64,24 @@ export function MemoryMuncher({ onSaved, onActivate }: Props) {
     void getMuncherPosition().then((stored) => {
       if (stored) setPosition(clampPosition(stored.x, stored.y));
     });
-    void getImageMemories().then((images) => setCount(images.length));
+    void getImageMemories().then(setImages);
+
+    const listener = (
+      changes: Record<string, { newValue?: unknown }>,
+      areaName: string,
+    ) => {
+      if (areaName !== 'local') return;
+      const change = changes['savedImages'];
+      if (!change) return;
+      setImages(Array.isArray(change.newValue) ? (change.newValue as ImageMemory[]) : []);
+    };
+    browser.storage.onChanged.addListener(listener);
+
     const pending = timers.current;
-    return () => pending.forEach((timer) => window.clearTimeout(timer));
+    return () => {
+      browser.storage.onChanged.removeListener(listener);
+      pending.forEach((timer) => window.clearTimeout(timer));
+    };
   }, []);
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -122,8 +144,8 @@ export function MemoryMuncher({ onSaved, onActivate }: Props) {
     setState('eating');
     try {
       const { memory, created } = await addImageMemory(payload);
+      setImages(await getImageMemories());
       setState('satisfied');
-      if (created) setCount((value) => value + 1);
       setToast(created ? `已收进记忆「${memory.title}」` : '这张图片已在记忆里');
       onSaved();
     } catch {
@@ -135,23 +157,73 @@ export function MemoryMuncher({ onSaved, onActivate }: Props) {
     timers.current.push(window.setTimeout(() => setToast(''), 2400));
   }
 
+  async function removeImage(id: string) {
+    await deleteImageMemory(id);
+    setImages(await getImageMemories());
+    onSaved();
+  }
+
   return (
-    <div
-      className={`muncher ${state}`}
-      style={{ left: position.x, top: position.y }}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onDragEnter={handleDragEnter}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      title="拖动可移动位置；点击打开记忆面板；把图片拖进来收进记忆"
-    >
-      <span className="face">{FACES[state]}</span>
-      {count > 0 && <span className="count">{count}</span>}
-      <span className="label">{LABELS[state]}</span>
-      {toast && <span className="muncher-toast">{toast}</span>}
+    <div className="muncher-wrap" style={{ left: position.x, top: position.y }}>
+      <div
+        className={`muncher ${state}`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        title="拖动可移动位置；点击打开记忆面板；把图片拖进来收进记忆"
+      >
+        <span className="face">{FACES[state]}</span>
+        {images.length > 0 && <span className="count">{images.length}</span>}
+        <span className="label">{LABELS[state]}</span>
+        {toast && <span className="muncher-toast">{toast}</span>}
+      </div>
+
+      {images.length > 0 && (
+        <div
+          className="muncher-stack"
+          onClick={() => setExpanded((value) => !value)}
+          title={expanded ? '收起记忆图片' : '点击展开记忆图片'}
+        >
+          {images.slice(0, 3).map((image, index) => (
+            <img
+              key={image.id}
+              src={image.thumbnailUrl ?? image.imageUrl}
+              alt={image.title}
+              referrerPolicy="no-referrer"
+              style={{ zIndex: 3 - index }}
+            />
+          ))}
+          {images.length > 3 && <span className="stack-more">+{images.length - 3}</span>}
+        </div>
+      )}
+
+      {expanded && images.length > 0 && (
+        <div className="muncher-expanded">
+          {images.map((image) => (
+            <div key={image.id} className="muncher-expanded-item">
+              <a href={image.pageUrl} target="_blank" rel="noreferrer" title={image.title}>
+                <img
+                  src={image.thumbnailUrl ?? image.imageUrl}
+                  alt={image.title}
+                  referrerPolicy="no-referrer"
+                />
+              </a>
+              <button
+                type="button"
+                className="muncher-delete"
+                title="从记忆中删除"
+                onClick={() => void removeImage(image.id)}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

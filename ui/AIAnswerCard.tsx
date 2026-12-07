@@ -5,11 +5,12 @@ import './ai-answer.css';
 interface Props {
   loading: boolean;
   result: AnswerResult | null;
+  error?: string;
   onFollowUp: (query: string) => void;
   onCite: (index: number) => void;
 }
 
-export function AIAnswerCard({ loading, result, onFollowUp, onCite }: Props) {
+export function AIAnswerCard({ loading, result, error, onFollowUp, onCite }: Props) {
   const [visible, setVisible] = useState(0);
 
   useEffect(() => {
@@ -47,7 +48,19 @@ export function AIAnswerCard({ loading, result, onFollowUp, onCite }: Props) {
     );
   }
 
-  if (!result) return null;
+  if (!result) {
+    if (!error) return null;
+    return (
+      <section className="ai-answer unavailable">
+        <div className="ai-answer-head">
+          <span className="ai-spark">✨</span> AI 回答
+        </div>
+        <p className="ai-unavailable-text">
+          暂时无法生成回答：{error}。你仍可以查看下方的搜索结果。
+        </p>
+      </section>
+    );
+  }
 
   const done = visible >= result.answer.length;
   const text = result.answer.slice(0, visible);

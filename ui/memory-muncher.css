@@ -1,6 +1,12 @@
-.muncher {
+.muncher-wrap {
   position: fixed;
   z-index: 60;
+  width: 64px;
+  height: 64px;
+}
+
+.muncher {
+  position: relative;
   width: 64px;
   height: 64px;
   border-radius: 50%;
@@ -137,3 +143,94 @@
   from { opacity: 0; transform: translate(-50%, 4px); }
   to { opacity: 1; transform: translate(-50%, 0); }
 }
+
+/* 图标下方的图片堆叠 */
+.muncher-stack {
+  position: absolute;
+  top: calc(100% + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.18));
+}
+
+.muncher-stack img {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid #fff;
+  margin-left: -12px;
+  transition: transform 0.15s ease;
+}
+
+.muncher-stack img:first-child { margin-left: 0; }
+
+.muncher-stack:hover img { transform: translateY(-2px); }
+
+.stack-more {
+  margin-left: -6px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 10px;
+  border-radius: 8px;
+  border: 2px solid #fff;
+  padding: 2px 5px;
+}
+
+/* 展开的图片列表 */
+.muncher-expanded {
+  position: absolute;
+  top: calc(100% + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 88px;
+  max-height: 260px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 10px 8px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+.muncher-expanded-item {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+}
+
+.muncher-expanded-item img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+
+.muncher-delete {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #fff;
+  border: 2px solid #fff;
+  font-size: 10px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.muncher-delete:hover { background: #dc2626; }
