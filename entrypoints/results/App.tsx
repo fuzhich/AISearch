@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type MouseEvent,
+} from 'react';
 import { browser } from 'wxt/browser';
 import { INTENT_LABELS, type ContentItem, type Intent, type IntentResult, type SearchResult } from '../../core/types';
 import type { AnswerResult } from '../../core/answer/generate';
@@ -46,17 +54,15 @@ export default function App() {
   const [materials, setMaterials] = useState<StoredMaterial[]>([]);
   const [input, setInput] = useState('');
   const [panel, setPanel] = useState<Panel>(initialPanel);
-  const [dropSide, setDropSide] = useState<'left' | 'right' | null>(null);
+  const [dropActive, setDropActive] = useState(false);
   const [toast, setToast] = useState('');
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
   const turnRefs = useRef(new Map<number, HTMLDivElement>());
   const inputRef = useRef<HTMLInputElement>(null);
-  const leftChatRef = useRef<HTMLDivElement>(null);
-  const rightChatRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLElement>(null);
-  const activeSide = useRef<'left' | 'right' | null>(null);
-  const dragDepth = useRef({ left: 0, right: 0 });
+  const dragDepth = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -88,8 +94,7 @@ export default function App() {
 
   useEffect(() => {
     if (turns.length === 0 && materials.length === 0) return;
-    leftChatRef.current?.scrollTo({ top: leftChatRef.current.scrollHeight, behavior: 'smooth' });
-    rightChatRef.current?.scrollTo({ top: rightChatRef.current.scrollHeight, behavior: 'smooth' });
+    chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: 'smooth' });
     centerRef.current?.scrollTo({ top: centerRef.current.scrollHeight, behavior: 'smooth' });
   }, [turns, materials]);
 
@@ -194,20 +199,10 @@ export default function App() {
     focusTurn(turnId);
   }
 
-  function handleSideScroll(side: 'left' | 'right') {
-    if (activeSide.current !== side) return;
-    const source = side === 'left' ? leftChatRef.current : rightChatRef.current;
-    const target = side === 'left' ? rightChatRef.current : leftChatRef.current;
-    if (!source || !target) return;
-    const sourceMax = Math.max(1, source.scrollHeight - source.clientHeight);
-    const targetMax = Math.max(0, target.scrollHeight - target.clientHeight);
-    target.scrollTop = (source.scrollTop / sourceMax) * targetMax;
-  }
-
-  function handleChatDragEnter(event: DragEvent, side: 'left' | 'right') {
+  function handleChatDragEnter(event: DragEvent) {
     event.preventDefault();
-    dragDepth.current[side] += 1;
-    setDropSide(side);
+    dragDepth.current += 1;
+    setDropActive(true);
   }
 
   function handleChatDragOver(event: DragEvent) {
@@ -215,15 +210,15 @@ export default function App() {
     event.dataTransfer.dropEffect = 'copy';
   }
 
-  function handleChatDragLeave(side: 'left' | 'right') {
-    dragDepth.current[side] = Math.max(0, dragDepth.current[side] - 1);
-    if (dragDepth.current[side] === 0 && dropSide === side) setDropSide(null);
+  function handleChatDragLeave() {
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDropActive(false);
   }
 
-  async function handleChatDrop(event: DragEvent, side: 'left' | 'right') {
+  async function handleChatDrop(event: DragEvent) {
     event.preventDefault();
-    dragDepth.current[side] = 0;
-    setDropSide(null);
+    dragDepth.current = 0;
+    setDropActive(false);
     const item = readDroppedItem(event);
     if (!item) return;
     const { material, created } = await addMaterial(item);
@@ -280,50 +275,63 @@ export default function App() {
         </header>
 
         <div className="stage">
-          <aside
-            className={`side-chat left ${dropSide === 'left' ? 'drop-active' : ''}`}
-            onMouseEnter={() => {
-              activeSide.current = 'left';
-            }}
-            onMouseLeave={() => {
-              if (activeSide.current === 'left') activeSide.current = null;
-            }}
-            onScroll={() => handleSideScroll('left')}
-            onDragEnter={(event) => handleChatDragEnter(event, 'left')}
+          <div
+            className={`chat-bg ${dropActive ? 'drop-active' : ''}`}
+            ref={chatRef}
+            onDragEnter={handleChatDragEnter}
             onDragOver={handleChatDragOver}
-            onDragLeave={() => handleChatDragLeave('left')}
-            onDrop={(event) => void handleChatDrop(event, 'left')}
+            onDragLeave={handleChatDragLeave}
+            onDrop={(event) => void handleChatDrop(event)}
           >
-            <div className="side-scroll" ref={leftChatRef}>
+            <div className="chat-flow">
               {feed.map((event) =>
                 event.kind === 'material' ? (
-                  <div key={event.key} className="side-msg">
-                    <div className="ai-bubble receipt">已收下资料「{event.material.item.title}」</div>
-                  </div>
+                  <Fragment key={event.key}>
+                    <div className="chat-line right">
+                      <MaterialMessage
+                        material={event.material}
+                        onDelete={(id) => void deleteMaterial(id)}
+                      />
+                    </div>
+                    <div className="chat-line left">
+                      <div className="ai-bubble receipt">
+                        已收下资料「{event.material.item.title}」
+                      </div>
+                    </div>
+                  </Fragment>
                 ) : (
-                  <div
-                    key={event.key}
-                    className="side-msg"
-                    onClick={(clickEvent) => handleBubbleClick(clickEvent, event.turn.id)}
-                    title="点击定位到对应搜索结果"
-                  >
-                    {event.turn.status === 'loading' ? (
-                      <div className="ai-bubble thinking">正在思考…</div>
-                    ) : (
-                      renderAnswer(event.turn)
-                    )}
-                  </div>
+                  <Fragment key={event.key}>
+                    <div
+                      className="chat-line right clickable"
+                      onClick={(clickEvent) => handleBubbleClick(clickEvent, event.turn.id)}
+                      title="点击定位到对应搜索结果"
+                    >
+                      <div className="user-bubble">{event.turn.query}</div>
+                    </div>
+                    <div
+                      className="chat-line left clickable"
+                      onClick={(clickEvent) => handleBubbleClick(clickEvent, event.turn.id)}
+                      title="点击定位到对应搜索结果"
+                    >
+                      {event.turn.status === 'loading' ? (
+                        <div className="ai-bubble thinking">正在思考…</div>
+                      ) : (
+                        renderAnswer(event.turn)
+                      )}
+                    </div>
+                  </Fragment>
                 ),
               )}
             </div>
-          </aside>
+          </div>
 
           <section className="center-results" ref={centerRef}>
             {turns.length === 0 && (
               <div className="welcome">
                 <h1>有什么想知道的？</h1>
                 <p>
-                  底部输入任何问题：你的问题出现在右侧、AI 回答出现在左侧、搜索结果在中间。点击任意气泡可定位到对应结果；把结果卡片拖进聊天，就收进了资料记忆。
+                  底部输入任何问题：对话在两侧流动（你的问题在右，AI
+                  回答在左），搜索结果在中间。点击任意气泡可定位到对应结果；把结果卡片拖进聊天，就收进了资料记忆。
                 </p>
               </div>
             )}
@@ -384,43 +392,6 @@ export default function App() {
               </div>
             ))}
           </section>
-
-          <aside
-            className={`side-chat right ${dropSide === 'right' ? 'drop-active' : ''}`}
-            onMouseEnter={() => {
-              activeSide.current = 'right';
-            }}
-            onMouseLeave={() => {
-              if (activeSide.current === 'right') activeSide.current = null;
-            }}
-            onScroll={() => handleSideScroll('right')}
-            onDragEnter={(event) => handleChatDragEnter(event, 'right')}
-            onDragOver={handleChatDragOver}
-            onDragLeave={() => handleChatDragLeave('right')}
-            onDrop={(event) => void handleChatDrop(event, 'right')}
-          >
-            <div className="side-scroll" ref={rightChatRef}>
-              {feed.map((event) =>
-                event.kind === 'material' ? (
-                  <div key={event.key} className="side-msg">
-                    <MaterialMessage
-                      material={event.material}
-                      onDelete={(id) => void deleteMaterial(id)}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    key={event.key}
-                    className="side-msg"
-                    onClick={(clickEvent) => handleBubbleClick(clickEvent, event.turn.id)}
-                    title="点击定位到对应搜索结果"
-                  >
-                    <div className="user-bubble">{event.turn.query}</div>
-                  </div>
-                ),
-              )}
-            </div>
-          </aside>
         </div>
 
         <form className="composer-bar" onSubmit={submit}>
