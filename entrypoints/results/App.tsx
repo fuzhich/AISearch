@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent, type MouseEvent } from 'react';
 import { browser } from 'wxt/browser';
-import type { ContentItem, Intent, IntentResult, SearchResult } from '../../core/types';
+import { INTENT_LABELS, type ContentItem, type Intent, type IntentResult, type SearchResult } from '../../core/types';
 import type { AnswerResult } from '../../core/answer/generate';
 import { buildSections } from '../../core/render/sections';
+import {
+  addMaterial,
+  deleteMaterial,
+  getMaterials,
+  type StoredMaterial,
+} from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
+import { readDroppedItem } from '../../ui/drag';
 import { AIAnswerCard } from '../../ui/AIAnswerCard';
-import { MaterialsDock } from '../../ui/MaterialsDock';
 import { ArticleCard } from '../../ui/ArticleCard';
 import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
@@ -16,6 +22,7 @@ type Panel = 'settings' | null;
 interface Turn {
   id: number;
   query: string;
+  createdAt: number;
   effectiveQuery?: string;
   status: 'loading' | 'done' | 'error';
   error?: string;
@@ -26,14 +33,21 @@ interface Turn {
   answerLoading: boolean;
 }
 
+type FeedEvent =
+  | { kind: 'turn'; key: string; time: number; turn: Turn }
+  | { kind: 'material'; key: string; time: number; material: StoredMaterial };
+
 const initialParams = new URLSearchParams(location.search);
 const initialQuery = initialParams.get('q')?.trim() ?? '';
 const initialPanel: Panel = initialParams.get('panel') === 'settings' ? 'settings' : null;
 
 export default function App() {
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [materials, setMaterials] = useState<StoredMaterial[]>([]);
   const [input, setInput] = useState('');
   const [panel, setPanel] = useState<Panel>(initialPanel);
+  const [dropSide, setDropSide] = useState<'left' | 'right' | null>(null);
+  const [toast, setToast] = useState('');
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
   const turnRefs = useRef(new Map<number, HTMLDivElement>());
@@ -42,6 +56,8 @@ export default function App() {
   const rightChatRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLElement>(null);
   const activeSide = useRef<'left' | 'right' | null>(null);
+  const dragDepth = useRef({ left: 0, right: 0 });
+  const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -51,11 +67,37 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (turns.length === 0) return;
+    void getMaterials().then(setMaterials);
+
+    const listener = (
+      changes: Record<string, { newValue?: unknown }>,
+      areaName: string,
+    ) => {
+      if (areaName !== 'local') return;
+      const change = changes['materials'];
+      if (!change) return;
+      setMaterials(Array.isArray(change.newValue) ? (change.newValue as StoredMaterial[]) : []);
+    };
+    browser.storage.onChanged.addListener(listener);
+    const timer = toastTimer;
+    return () => {
+      browser.storage.onChanged.removeListener(listener);
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (turns.length === 0 && materials.length === 0) return;
     leftChatRef.current?.scrollTo({ top: leftChatRef.current.scrollHeight, behavior: 'smooth' });
     rightChatRef.current?.scrollTo({ top: rightChatRef.current.scrollHeight, behavior: 'smooth' });
     centerRef.current?.scrollTo({ top: centerRef.current.scrollHeight, behavior: 'smooth' });
-  }, [turns]);
+  }, [turns, materials]);
+
+  function showToast(message: string) {
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2200);
+  }
 
   function updateTurn(id: number, patch: Partial<Turn>) {
     setTurns((prev) => prev.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
@@ -72,7 +114,10 @@ export default function App() {
     history.replaceState(null, '', url.toString());
 
     const id = ++turnSeq.current;
-    setTurns((prev) => [...prev, { id, query, status: 'loading', answerLoading: false }]);
+    setTurns((prev) => [
+      ...prev,
+      { id, query, createdAt: Date.now(), status: 'loading', answerLoading: false },
+    ]);
 
     const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query });
     if (!classifyResponse.ok) {
@@ -153,6 +198,33 @@ export default function App() {
     target.scrollTop = (source.scrollTop / sourceMax) * targetMax;
   }
 
+  function handleChatDragEnter(event: DragEvent, side: 'left' | 'right') {
+    event.preventDefault();
+    dragDepth.current[side] += 1;
+    setDropSide(side);
+  }
+
+  function handleChatDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }
+
+  function handleChatDragLeave(side: 'left' | 'right') {
+    dragDepth.current[side] = Math.max(0, dragDepth.current[side] - 1);
+    if (dragDepth.current[side] === 0 && dropSide === side) setDropSide(null);
+  }
+
+  async function handleChatDrop(event: DragEvent, side: 'left' | 'right') {
+    event.preventDefault();
+    dragDepth.current[side] = 0;
+    setDropSide(null);
+    const item = readDroppedItem(event);
+    if (!item) return;
+    const { material, created } = await addMaterial(item);
+    setMaterials(await getMaterials());
+    showToast(created ? `已收下资料「${material.item.title}」` : '这条资料已经在聊天里了');
+  }
+
   function handleCite(turn: Turn, index: number) {
     const source = turn.answer?.sources[index - 1];
     if (!source || !turn.items) return;
@@ -164,6 +236,16 @@ export default function App() {
     element.classList.add('flash');
     window.setTimeout(() => element.classList.remove('flash'), 1600);
   }
+
+  const feed: FeedEvent[] = [
+    ...turns.map((turn) => ({ kind: 'turn' as const, key: `t-${turn.id}`, time: turn.createdAt, turn })),
+    ...materials.map((material) => ({
+      kind: 'material' as const,
+      key: `m-${material.id}`,
+      time: material.timestamp,
+      material,
+    })),
+  ].sort((a, b) => a.time - b.time);
 
   const renderAnswer = (turn: Turn) => (
     <AIAnswerCard
@@ -193,7 +275,7 @@ export default function App() {
 
         <div className="stage">
           <aside
-            className="side-chat left"
+            className={`side-chat left ${dropSide === 'left' ? 'drop-active' : ''}`}
             onMouseEnter={() => {
               activeSide.current = 'left';
             }}
@@ -201,22 +283,32 @@ export default function App() {
               if (activeSide.current === 'left') activeSide.current = null;
             }}
             onScroll={() => handleSideScroll('left')}
+            onDragEnter={(event) => handleChatDragEnter(event, 'left')}
+            onDragOver={handleChatDragOver}
+            onDragLeave={() => handleChatDragLeave('left')}
+            onDrop={(event) => void handleChatDrop(event, 'left')}
           >
             <div className="side-scroll" ref={leftChatRef}>
-              {turns.map((turn) => (
-                <div
-                  key={turn.id}
-                  className="side-msg"
-                  onClick={(event) => handleBubbleClick(event, turn.id)}
-                  title="点击定位到对应搜索结果"
-                >
-                  {turn.status === 'loading' ? (
-                    <div className="ai-bubble thinking">正在思考…</div>
-                  ) : (
-                    renderAnswer(turn)
-                  )}
-                </div>
-              ))}
+              {feed.map((event) =>
+                event.kind === 'material' ? (
+                  <div key={event.key} className="side-msg">
+                    <div className="ai-bubble receipt">已收下资料「{event.material.item.title}」</div>
+                  </div>
+                ) : (
+                  <div
+                    key={event.key}
+                    className="side-msg"
+                    onClick={(clickEvent) => handleBubbleClick(clickEvent, event.turn.id)}
+                    title="点击定位到对应搜索结果"
+                  >
+                    {event.turn.status === 'loading' ? (
+                      <div className="ai-bubble thinking">正在思考…</div>
+                    ) : (
+                      renderAnswer(event.turn)
+                    )}
+                  </div>
+                ),
+              )}
             </div>
           </aside>
 
@@ -225,7 +317,7 @@ export default function App() {
               <div className="welcome">
                 <h1>有什么想知道的？</h1>
                 <p>
-                  底部输入任何问题：你的问题出现在右侧、AI 回答出现在左侧、搜索结果在中间。点击任意气泡可定位到对应结果；把卡片拖进右侧「资料盒」，就收进了记忆。
+                  底部输入任何问题：你的问题出现在右侧、AI 回答出现在左侧、搜索结果在中间。点击任意气泡可定位到对应结果；把结果卡片拖进聊天，就收进了资料记忆。
                 </p>
               </div>
             )}
@@ -288,7 +380,7 @@ export default function App() {
           </section>
 
           <aside
-            className="side-chat right"
+            className={`side-chat right ${dropSide === 'right' ? 'drop-active' : ''}`}
             onMouseEnter={() => {
               activeSide.current = 'right';
             }}
@@ -296,22 +388,33 @@ export default function App() {
               if (activeSide.current === 'right') activeSide.current = null;
             }}
             onScroll={() => handleSideScroll('right')}
+            onDragEnter={(event) => handleChatDragEnter(event, 'right')}
+            onDragOver={handleChatDragOver}
+            onDragLeave={() => handleChatDragLeave('right')}
+            onDrop={(event) => void handleChatDrop(event, 'right')}
           >
             <div className="side-scroll" ref={rightChatRef}>
-              {turns.map((turn) => (
-                <div
-                  key={turn.id}
-                  className="side-msg"
-                  onClick={(event) => handleBubbleClick(event, turn.id)}
-                  title="点击定位到对应搜索结果"
-                >
-                  <div className="user-bubble">{turn.query}</div>
-                </div>
-              ))}
+              {feed.map((event) =>
+                event.kind === 'material' ? (
+                  <div key={event.key} className="side-msg">
+                    <MaterialMessage
+                      material={event.material}
+                      onDelete={(id) => void deleteMaterial(id)}
+                    />
+                  </div>
+                ) : (
+                  <div
+                    key={event.key}
+                    className="side-msg"
+                    onClick={(clickEvent) => handleBubbleClick(clickEvent, event.turn.id)}
+                    title="点击定位到对应搜索结果"
+                  >
+                    <div className="user-bubble">{event.turn.query}</div>
+                  </div>
+                ),
+              )}
             </div>
           </aside>
-
-          <MaterialsDock />
         </div>
 
         <form className="composer-bar" onSubmit={submit}>
@@ -327,6 +430,8 @@ export default function App() {
         </form>
       </div>
 
+      {toast && <div className="chat-toast">{toast}</div>}
+
       {panel === 'settings' && (
         <aside className="side-pane">
           <div className="pane-head">
@@ -338,6 +443,49 @@ export default function App() {
           <iframe className="pane-iframe" src={browser.runtime.getURL('/options.html')} title="AISearch 设置" />
         </aside>
       )}
+    </div>
+  );
+}
+
+function MaterialMessage({
+  material,
+  onDelete,
+}: {
+  material: StoredMaterial;
+  onDelete: (id: string) => void;
+}) {
+  const { item } = material;
+  const thumbnail =
+    item.intent === 'image'
+      ? (item.thumbnailUrl ?? item.imageUrl)
+      : item.intent === 'video'
+        ? item.coverUrl
+        : undefined;
+
+  return (
+    <div className="material-bubble">
+      <a href={item.url} target="_blank" rel="noreferrer" className="material-link">
+        {thumbnail ? (
+          <img src={thumbnail} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        ) : (
+          <span className="material-type">{INTENT_LABELS[item.intent]}</span>
+        )}
+        <span className="material-title">{item.title}</span>
+        <span className="material-meta">
+          {INTENT_LABELS[item.intent]} · {item.source}
+        </span>
+      </a>
+      <button
+        type="button"
+        className="material-delete"
+        title="从资料记忆里删除"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(material.id);
+        }}
+      >
+        ✕
+      </button>
     </div>
   );
 }
