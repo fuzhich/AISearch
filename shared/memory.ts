@@ -2,11 +2,23 @@ import { browser } from 'wxt/browser';
 import type { SearchRecord } from '../core/intent/context';
 
 const MEMORY_KEY = 'searchMemory';
+const IMAGE_KEY = 'savedImages';
 const PROFILE_KEY = 'memoryProfile';
 const MAX_RECORDS = 30;
+const MAX_IMAGES = 20;
 const DEDUPE_WINDOW_MS = 15_000;
 
 export type { SearchRecord };
+
+export interface ImageMemory {
+  id: string;
+  imageUrl: string;
+  thumbnailUrl?: string;
+  pageUrl: string;
+  title: string;
+  source: string;
+  timestamp: number;
+}
 
 export async function getMemory(): Promise<SearchRecord[]> {
   const stored = await browser.storage.local.get(MEMORY_KEY);
@@ -46,7 +58,38 @@ export async function deleteMemory(timestamp: number): Promise<void> {
 }
 
 export async function clearMemory(): Promise<void> {
-  await browser.storage.local.remove(MEMORY_KEY);
+  await browser.storage.local.remove([MEMORY_KEY, IMAGE_KEY]);
+}
+
+export async function getImageMemories(): Promise<ImageMemory[]> {
+  const stored = await browser.storage.local.get(IMAGE_KEY);
+  const memories = stored[IMAGE_KEY];
+  return Array.isArray(memories) ? (memories as ImageMemory[]) : [];
+}
+
+export async function addImageMemory(
+  input: Omit<ImageMemory, 'id' | 'timestamp'>,
+): Promise<{ memory: ImageMemory; created: boolean }> {
+  const memories = await getImageMemories();
+  const existing = memories.find((memory) => memory.imageUrl === input.imageUrl);
+  if (existing) return { memory: existing, created: false };
+
+  const memory: ImageMemory = {
+    ...input,
+    id: crypto.randomUUID(),
+    timestamp: Date.now(),
+  };
+  await browser.storage.local.set({
+    [IMAGE_KEY]: [memory, ...memories].slice(0, MAX_IMAGES),
+  });
+  return { memory, created: true };
+}
+
+export async function deleteImageMemory(id: string): Promise<void> {
+  const memories = await getImageMemories();
+  await browser.storage.local.set({
+    [IMAGE_KEY]: memories.filter((memory) => memory.id !== id),
+  });
 }
 
 export async function getMemoryProfile(): Promise<string> {

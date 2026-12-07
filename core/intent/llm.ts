@@ -8,6 +8,7 @@ import { chatCompletion } from '../llm/chat';
 export interface MemoryContext {
   profile: string;
   candidates: SearchRecord[];
+  savedImages: string[];
 }
 
 export async function classifyWithLlm(
@@ -17,7 +18,10 @@ export async function classifyWithLlm(
 ): Promise<IntentResult> {
   const content = await chatCompletion(settings, [
     { role: 'system', content: SYSTEM_PROMPT },
-    { role: 'user', content: buildMemoryPrompt(query, memory.profile, memory.candidates) },
+    {
+      role: 'user',
+      content: buildMemoryPrompt(query, memory.profile, memory.candidates, memory.savedImages),
+    },
   ]);
   return parseLlmIntent(content);
 }

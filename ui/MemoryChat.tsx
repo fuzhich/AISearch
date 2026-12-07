@@ -4,11 +4,14 @@ import { selectContextRecords } from '../core/intent/context';
 import {
   clearMemory,
   clearMemoryProfile,
+  deleteImageMemory,
   deleteMemory,
+  getImageMemories,
   getMemory,
   getMemoryProfile,
   saveMemoryProfile,
   updateMemory,
+  type ImageMemory,
   type SearchRecord,
 } from '../shared/memory';
 import { getSettings } from '../shared/storage';
@@ -27,8 +30,13 @@ interface Draft {
   intent: Intent;
 }
 
+type Turn =
+  | { kind: 'search'; timestamp: number; record: SearchRecord }
+  | { kind: 'image'; timestamp: number; memory: ImageMemory };
+
 export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
   const [records, setRecords] = useState<SearchRecord[]>([]);
+  const [images, setImages] = useState<ImageMemory[]>([]);
   const [windowSize, setWindowSize] = useState(5);
   const [loaded, setLoaded] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
@@ -41,12 +49,14 @@ export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
   const [input, setInput] = useState('');
 
   async function reload() {
-    const [memory, settings, storedProfile] = await Promise.all([
+    const [memory, settings, storedProfile, savedImages] = await Promise.all([
       getMemory(),
       getSettings(),
       getMemoryProfile(),
+      getImageMemories(),
     ]);
     setRecords(memory);
+    setImages(savedImages);
     setWindowSize(settings.contextWindow);
     setProfile(storedProfile);
     setProfileDraft(storedProfile);
@@ -61,7 +71,11 @@ export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
   const contextTimestamps = new Set(
     selectContextRecords(records, windowSize).map((record) => record.timestamp),
   );
-  const chronological = [...records].reverse();
+
+  const timeline: Turn[] = [
+    ...records.map((record) => ({ kind: 'search' as const, timestamp: record.timestamp, record })),
+    ...images.map((memory) => ({ kind: 'image' as const, timestamp: memory.timestamp, memory })),
+  ].sort((a, b) => a.timestamp - b.timestamp);
 
   function startEdit(record: SearchRecord) {
     setEditing(record.timestamp);
@@ -83,8 +97,14 @@ export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
     await reload();
   }
 
+  async function removeImage(id: string) {
+    if (!window.confirm('删除这条图片记忆？')) return;
+    await deleteImageMemory(id);
+    await reload();
+  }
+
   async function clearAll() {
-    if (!window.confirm('清空全部搜索记忆？')) return;
+    if (!window.confirm('清空全部记忆（搜索记录与图片）？')) return;
     await clearMemory();
     await reload();
   }
@@ -186,21 +206,50 @@ export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
         </div>
 
         <div className="stream-tools">
-          <span>最近 {windowSize} 条有效记忆会作为 LLM 的候选上下文（带「上下文中」标记）</span>
-          {records.length > 0 && (
+          <span>
+            最近 {windowSize} 条有效搜索记忆会作为 LLM 候选上下文；把图片拖到左侧「记忆」图标也可收进来
+          </span>
+          {timeline.length > 0 && (
             <button type="button" className="link danger" onClick={() => void clearAll()}>
               清空全部记忆
             </button>
           )}
         </div>
 
-        {loaded && records.length === 0 && (
+        {loaded && timeline.length === 0 && (
           <div className="chat-empty">还没有记忆。每次搜索都会自动记在这里，按对话方式查看。</div>
         )}
 
-        {chronological.map((record) =>
-          editing === record.timestamp ? (
-            <div key={record.timestamp} className="edit-card">
+        {timeline.map((turn) =>
+          turn.kind === 'image' ? (
+            <div key={`image-${turn.memory.id}`} className="turn">
+              <div className="msg user">
+                <div className="bubble image-bubble">
+                  <img
+                    src={turn.memory.thumbnailUrl ?? turn.memory.imageUrl}
+                    alt={turn.memory.title}
+                    referrerPolicy="no-referrer"
+                  />
+                  <span className="image-caption">{turn.memory.title}</span>
+                </div>
+                <div className="msg-meta">{formatTime(turn.timestamp)}</div>
+              </div>
+              <div className="msg assistant">
+                <div className="bubble">已收进记忆（{turn.memory.source}）</div>
+                <div className="msg-meta">
+                  <span className="intent-tag">图片</span>
+                  <button
+                    type="button"
+                    className="link danger"
+                    onClick={() => void removeImage(turn.memory.id)}
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : editing === turn.record.timestamp ? (
+            <div key={turn.record.timestamp} className="edit-card">
               <label>
                 原始查询
                 <input
@@ -232,7 +281,7 @@ export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
                 <button
                   type="button"
                   className="primary small"
-                  onClick={() => void saveEdit(record.timestamp)}
+                  onClick={() => void saveEdit(turn.record.timestamp)}
                 >
                   保存
                 </button>
@@ -242,32 +291,34 @@ export function MemoryChat({ refreshToken, searching, onSearch }: Props) {
               </div>
             </div>
           ) : (
-            <div key={record.timestamp} className="turn">
+            <div key={turn.record.timestamp} className="turn">
               <div className="msg user">
-                <div className="bubble">{record.query}</div>
-                <div className="msg-meta">{formatTime(record.timestamp)}</div>
+                <div className="bubble">{turn.record.query}</div>
+                <div className="msg-meta">{formatTime(turn.record.timestamp)}</div>
               </div>
               <div className="msg assistant">
                 <div className="bubble">
-                  {record.effectiveQuery !== record.query ? (
+                  {turn.record.effectiveQuery !== turn.record.query ? (
                     <>
                       <span className="rewrite-note">已结合上下文改写</span>
-                      按「{record.effectiveQuery}」检索
+                      按「{turn.record.effectiveQuery}」检索
                     </>
                   ) : (
-                    <>按「{INTENT_LABELS[record.intent]}」意图检索</>
+                    <>按「{INTENT_LABELS[turn.record.intent]}」意图检索</>
                   )}
                 </div>
                 <div className="msg-meta">
-                  <span className="intent-tag">{INTENT_LABELS[record.intent]}</span>
-                  {contextTimestamps.has(record.timestamp) && <span className="ctx-tag">上下文中</span>}
-                  <button type="button" className="link" onClick={() => startEdit(record)}>
+                  <span className="intent-tag">{INTENT_LABELS[turn.record.intent]}</span>
+                  {contextTimestamps.has(turn.record.timestamp) && (
+                    <span className="ctx-tag">上下文中</span>
+                  )}
+                  <button type="button" className="link" onClick={() => startEdit(turn.record)}>
                     编辑
                   </button>
                   <button
                     type="button"
                     className="link danger"
-                    onClick={() => void remove(record.timestamp)}
+                    onClick={() => void remove(turn.record.timestamp)}
                   >
                     删除
                   </button>

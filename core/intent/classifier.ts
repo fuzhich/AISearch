@@ -4,7 +4,7 @@ import type { MemoryContext } from './llm';
 import { classifyByRules } from './rules';
 import { classifyWithLlm } from './llm';
 
-const EMPTY_MEMORY: MemoryContext = { profile: '', candidates: [] };
+const EMPTY_MEMORY: MemoryContext = { profile: '', candidates: [], savedImages: [] };
 
 export async function classifyQuery(
   query: string,

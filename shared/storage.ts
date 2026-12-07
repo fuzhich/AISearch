@@ -62,3 +62,21 @@ export async function getSettings(): Promise<Settings> {
 export async function saveSettings(settings: Settings): Promise<void> {
   await browser.storage.local.set({ settings });
 }
+
+export interface MuncherPosition {
+  x: number;
+  y: number;
+}
+
+const MUNCHER_KEY = 'muncherPosition';
+
+export async function getMuncherPosition(): Promise<MuncherPosition | null> {
+  const stored = await browser.storage.local.get(MUNCHER_KEY);
+  const position = stored[MUNCHER_KEY] as MuncherPosition | undefined;
+  if (!position || typeof position.x !== 'number' || typeof position.y !== 'number') return null;
+  return position;
+}
+
+export async function saveMuncherPosition(position: MuncherPosition): Promise<void> {
+  await browser.storage.local.set({ [MUNCHER_KEY]: position });
+}

@@ -34,7 +34,12 @@ function formatMemoryTime(timestamp: number): string {
   return `${month}/${day} ${hours}:${minutes}`;
 }
 
-export function buildMemoryPrompt(query: string, profile: string, candidates: SearchRecord[]): string {
+export function buildMemoryPrompt(
+  query: string,
+  profile: string,
+  candidates: SearchRecord[],
+  savedImageTitles: string[] = [],
+): string {
   const profileText = profile.trim() || '（暂无）';
 
   const memoryLines = candidates.length
@@ -49,5 +54,9 @@ export function buildMemoryPrompt(query: string, profile: string, candidates: Se
         .join('\n')
     : '（暂无）';
 
-  return `【用户关注摘要】\n${profileText}\n\n【候选搜索记忆（旧→新）】\n${memoryLines}\n\n【当前查询】\n${query}`;
+  const imageLines = savedImageTitles.length
+    ? savedImageTitles.map((title, index) => `${index + 1}. ${title}`).join('\n')
+    : '（暂无）';
+
+  return `【用户关注摘要】\n${profileText}\n\n【用户收进记忆的图片】\n${imageLines}\n\n【候选搜索记忆（旧→新）】\n${memoryLines}\n\n【当前查询】\n${query}`;
 }

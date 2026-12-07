@@ -6,12 +6,20 @@ vi.mock('wxt/browser', () => ({
   browser: {
     storage: {
       local: {
-        get: async (key: string) => (key in store ? { [key]: store[key] } : {}),
+        get: async (key: string | string[]) => {
+          const keys = Array.isArray(key) ? key : [key];
+          const result: Record<string, unknown> = {};
+          for (const item of keys) {
+            if (item in store) result[item] = store[item];
+          }
+          return result;
+        },
         set: async (items: Record<string, unknown>) => {
           Object.assign(store, items);
         },
-        remove: async (key: string) => {
-          delete store[key];
+        remove: async (key: string | string[]) => {
+          const keys = Array.isArray(key) ? key : [key];
+          for (const item of keys) delete store[item];
         },
       },
     },
@@ -19,9 +27,12 @@ vi.mock('wxt/browser', () => ({
 }));
 
 import {
+  addImageMemory,
   addMemory,
   clearMemory,
+  deleteImageMemory,
   deleteMemory,
+  getImageMemories,
   getMemory,
   getMemoryProfile,
   saveMemoryProfile,
@@ -80,5 +91,38 @@ describe('记忆存储', () => {
   it('用户关注摘要可保存与读取', async () => {
     await saveMemoryProfile('- 关注黑洞科普');
     expect(await getMemoryProfile()).toBe('- 关注黑洞科普');
+  });
+});
+
+describe('图片记忆', () => {
+  const payload = {
+    imageUrl: 'https://example.com/cat.jpg',
+    pageUrl: 'https://example.com/cat',
+    title: '猫猫',
+    source: 'Bing 图片',
+  };
+
+  it('新增图片记忆并按图片 URL 去重', async () => {
+    const first = await addImageMemory(payload);
+    expect(first.created).toBe(true);
+    const second = await addImageMemory(payload);
+    expect(second.created).toBe(false);
+    const images = await getImageMemories();
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({ title: '猫猫', source: 'Bing 图片' });
+  });
+
+  it('删除单条图片记忆', async () => {
+    const { memory } = await addImageMemory(payload);
+    await deleteImageMemory(memory.id);
+    expect(await getImageMemories()).toHaveLength(0);
+  });
+
+  it('清空记忆同时清除搜索记录与图片', async () => {
+    await addMemory(record('黑洞', 9000));
+    await addImageMemory(payload);
+    await clearMemory();
+    expect(await getMemory()).toHaveLength(0);
+    expect(await getImageMemories()).toHaveLength(0);
   });
 });

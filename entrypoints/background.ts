@@ -1,7 +1,13 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import type { MessageResponse, ExtensionMessage } from '../shared/messaging';
 import { getSettings } from '../shared/storage';
-import { addMemory, getMemory, getMemoryProfile, saveMemoryProfile } from '../shared/memory';
+import {
+  addMemory,
+  getImageMemories,
+  getMemory,
+  getMemoryProfile,
+  saveMemoryProfile,
+} from '../shared/memory';
 import { selectContextRecords } from '../core/intent/context';
 import { classifyQuery } from '../core/intent/classifier';
 import { summarizeMemory } from '../core/memory/summarize';
@@ -50,8 +56,11 @@ async function handleClassify(query: string) {
   const records = settings.memoryEnabled ? await getMemory() : [];
   const candidates = selectContextRecords(records, settings.contextWindow);
   const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
+  const savedImages = settings.memoryEnabled
+    ? (await getImageMemories()).slice(0, 5).map((memory) => `${memory.title}（${memory.source}）`)
+    : [];
 
-  const result = await classifyQuery(query, settings, { profile, candidates });
+  const result = await classifyQuery(query, settings, { profile, candidates, savedImages });
 
   let memoryRecorded = false;
   if (settings.memoryEnabled && !/^demo$/i.test(query.trim())) {

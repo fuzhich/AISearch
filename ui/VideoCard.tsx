@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { VideoItem } from '../core/types';
+import { onImageDragStart } from './drag';
 
 export function VideoCard({ item }: { item: VideoItem }) {
   const [playing, setPlaying] = useState(false);
@@ -18,7 +19,22 @@ export function VideoCard({ item }: { item: VideoItem }) {
             aria-label={item.embedUrl ? '播放视频' : '该视频不支持嵌入播放'}
           >
             {item.coverUrl ? (
-              <img src={item.coverUrl} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img
+                src={item.coverUrl}
+                alt=""
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                draggable
+                onDragStart={(event) =>
+                  onImageDragStart(event, {
+                    imageUrl: item.coverUrl ?? item.url,
+                    thumbnailUrl: item.coverUrl,
+                    pageUrl: item.url,
+                    title: item.title,
+                    source: item.source,
+                  })
+                }
+              />
             ) : (
               <span className="cover-fallback">无封面</span>
             )}

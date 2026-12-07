@@ -5,6 +5,7 @@ import { buildSections } from '../../core/render/sections';
 import { clearMemory } from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
 import { MemoryChat } from '../../ui/MemoryChat';
+import { MemoryMuncher } from '../../ui/MemoryMuncher';
 import { ArticleCard } from '../../ui/ArticleCard';
 import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
@@ -247,6 +248,11 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <MemoryMuncher
+        onActivate={() => selectPanel(panel === 'memory' ? null : 'memory')}
+        onSaved={() => setMemoryVersion((version) => version + 1)}
+      />
 
       {panel && (
         <aside className="side-pane">
