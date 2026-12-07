@@ -3,6 +3,8 @@ import { browser } from 'wxt/browser';
 import { getMemory, type SearchRecord } from '../../shared/memory';
 import { getSettings } from '../../shared/storage';
 
+type Panel = 'memory' | 'settings';
+
 export default function App() {
   const [query, setQuery] = useState('');
   const [llmReady, setLlmReady] = useState(false);
@@ -19,27 +21,20 @@ export default function App() {
     void getMemory().then((records) => setRecent(records.slice(0, 5)));
   }, []);
 
-  async function openResults(queryOverride?: string) {
-    const trimmed = (queryOverride ?? query).trim();
-    if (!trimmed) return;
-    const url = `${browser.runtime.getURL('/results.html')}?q=${encodeURIComponent(trimmed)}`;
-    await browser.tabs.create({ url });
+  async function openResults(queryOverride?: string, panel?: Panel) {
+    const url = new URL(browser.runtime.getURL('/results.html'));
+    const trimmed = (queryOverride ?? '').trim();
+    if (trimmed) url.searchParams.set('q', trimmed);
+    if (panel) url.searchParams.set('panel', panel);
+    await browser.tabs.create({ url: url.toString() });
     window.close();
-  }
-
-  function openOptions() {
-    void browser.tabs.create({ url: browser.runtime.getURL('/options.html') });
-  }
-
-  function openMemory() {
-    void browser.tabs.create({ url: browser.runtime.getURL('/memory.html') });
   }
 
   return (
     <main className="popup">
       <header>
         <span className="brand">AISearch</span>
-        <button type="button" className="link" onClick={openOptions}>
+        <button type="button" className="link" onClick={() => void openResults(undefined, 'settings')}>
           设置
         </button>
       </header>
@@ -49,11 +44,11 @@ export default function App() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') void openResults();
+            if (event.key === 'Enter') void openResults(query);
           }}
           placeholder="输入你想找的内容，回车开始"
         />
-        <button type="button" className="primary" onClick={() => void openResults()}>
+        <button type="button" className="primary" onClick={() => void openResults(query)}>
           搜索
         </button>
       </div>
@@ -62,7 +57,7 @@ export default function App() {
         <div className="recent">
           <div className="recent-head">
             <span className="recent-label">最近搜索（AI 记忆）</span>
-            <button type="button" className="link" onClick={openMemory}>
+            <button type="button" className="link" onClick={() => void openResults(undefined, 'memory')}>
               查看全部
             </button>
           </div>

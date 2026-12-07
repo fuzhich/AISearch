@@ -7,6 +7,99 @@ body {
   font-family: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
+.workspace {
+  display: flex;
+  align-items: stretch;
+  min-height: 100vh;
+}
+
+.results-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.workspace.with-pane .results-col {
+  flex: 0 0 38%;
+  max-width: 38%;
+}
+
+.side-pane {
+  flex: 1 1 62%;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-left: 1px solid #e5e7eb;
+}
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #fff;
+}
+
+.pane-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.pane-close {
+  border: none;
+  background: none;
+  font-size: 15px;
+  color: #64748b;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.pane-close:hover { color: #0f172a; }
+
+.pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.pane-iframe {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: #f5f6f8;
+}
+
+.link.active {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.welcome {
+  padding: 70px 20px;
+  text-align: center;
+}
+
+.welcome h1 {
+  font-size: 24px;
+  color: #0f172a;
+  margin: 0 0 12px;
+}
+
+.welcome p {
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.8;
+  max-width: 540px;
+  margin: 0 auto;
+}
+
 .topbar {
   position: sticky;
   top: 0;

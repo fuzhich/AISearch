@@ -8,7 +8,7 @@
 - 图片：画廊式网格
 - 视频：页内直接播放（B站官方播放器嵌入）
 - 特定网站 / 下载资源：直达卡片（真实来源适配器在后续阶段接入）
-- AI 记忆：搜索默认自动记入记忆；按 CoALA 分层做"记忆 = prompt 管理"——工作记忆（每次组装的 prompt）、情景记忆（搜索记录，LLM 按编号检索选用）、语义记忆（LLM 反思生成的用户关注摘要）；支持记忆管理页（查看/编辑/删除）、上下文窗口设置与摘要生成
+- AI 记忆：搜索默认自动记入记忆；按 CoALA 分层做"记忆 = prompt 管理"——工作记忆（每次组装的 prompt）、情景记忆（搜索记录，LLM 按编号检索选用）、语义记忆（LLM 反思生成的用户关注摘要）。结果页为分栏工作台：左栏结果，右侧 62% 侧面板以**聊天流**展示记忆（可编辑/删除/继续搜索），设置也在此面板打开，不再跳新标签
 
 目标：减少跨站跳转与广告干扰，把"答案 + 内容消费"收进一个页面。
 
@@ -40,7 +40,7 @@ npm run build    # 产物在 .output/chrome-mv3/，用 Chrome "加载已解压�
 
 ```
 AISearch/
-├── entrypoints/          # Chrome 入口：background / popup / results / memory / options
+├── entrypoints/          # Chrome 入口：background / popup / results / options
 ├── core/
 │   ├── types.ts          # 契约：Intent / ContentItem / SearchResult
 │   ├── intent/           # 意图识别：LLM + 记忆 prompt 组装 + zod 校验 + 规则兜底
@@ -59,6 +59,7 @@ AISearch/
 - [x] Phase 1：基本可用的插件（意图识别 + 三个真实来源 + 统一渲染 + 设置页）
 - [x] Phase 2：AI 记忆与上下文搜索（记忆存储 + LLM 上下文改写 + popup 最近搜索）
 - [x] Phase 2.1：记忆管理体系（管理页可编辑/删除 + 上下文窗口设置 + 侧栏设置页）
+- [x] Phase 2.2 / 2.3：记忆写入修复 + 分层 prompt 管理；分栏工作台与聊天式记忆面板
 - [ ] Phase 3：候选见 [docs/开发日志.md](docs/开发日志.md)（阅读模式、site/download 来源、更多检索后端）
 
 ## 技术约束

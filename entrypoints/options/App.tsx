@@ -70,7 +70,7 @@ export default function App() {
   }
 
   function openMemoryPage() {
-    void browser.tabs.create({ url: browser.runtime.getURL('/memory.html') });
+    void browser.tabs.create({ url: `${browser.runtime.getURL('/results.html')}?panel=memory` });
   }
 
   if (!loaded) return null;
