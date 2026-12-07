@@ -1,0 +1,45 @@
+import { z } from 'zod';
+import { INTENTS, type Intent, type IntentResult } from '../types';
+
+const INTENT_ALIASES: Record<string, Intent> = {
+  文章: 'article',
+  图片: 'image',
+  视频: 'video',
+  网站: 'site',
+  特定网站: 'site',
+  下载: 'download',
+  下载资源: 'download',
+};
+
+const rawIntentSchema = z.object({
+  intent: z.string(),
+  confidence: z.number().min(0).max(1).optional(),
+  reason: z.string().optional(),
+});
+
+export function normalizeIntent(value: string): Intent | null {
+  const trimmed = value.trim();
+  const lower = trimmed.toLowerCase();
+  if ((INTENTS as string[]).includes(lower)) return lower as Intent;
+  return INTENT_ALIASES[trimmed] ?? null;
+}
+
+export function stripCodeFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  const body = fenced?.[1];
+  return body ? body.trim() : trimmed;
+}
+
+export function parseLlmIntent(rawText: string): IntentResult {
+  const json = JSON.parse(stripCodeFence(rawText));
+  const parsed = rawIntentSchema.parse(json);
+  const intent = normalizeIntent(parsed.intent);
+  if (!intent) throw new Error(`无法识别的意图: ${parsed.intent}`);
+  return {
+    intent,
+    confidence: parsed.confidence ?? 0.7,
+    source: 'llm',
+    reason: parsed.reason,
+  };
+}

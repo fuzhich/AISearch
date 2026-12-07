@@ -1,0 +1,19 @@
+import { defineConfig } from 'wxt';
+
+export default defineConfig({
+  modules: ['@wxt-dev/module-react'],
+  manifest: {
+    name: 'AISearch',
+    description: '意图驱动的搜索结果统一渲染层',
+    permissions: ['storage'],
+    host_permissions: [
+      'https://cn.bing.com/*',
+      'https://www.bing.com/*',
+      'https://api.bilibili.com/*',
+      'https://api.deepseek.com/*',
+      'https://open.bigmodel.cn/*',
+      'https://dashscope.aliyuncs.com/*',
+      'https://api.openai.com/*',
+    ],
+  },
+});

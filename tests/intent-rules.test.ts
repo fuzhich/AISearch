@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { classifyByRules } from '../core/intent/rules';
+
+describe('classifyByRules', () => {
+  it('识别视频意图', () => {
+    expect(classifyByRules('猫咪视频').intent).toBe('video');
+    expect(classifyByRules('b站 鬼畜').intent).toBe('video');
+  });
+
+  it('识别图片意图', () => {
+    expect(classifyByRules('猫的图片').intent).toBe('image');
+    expect(classifyByRules('高清壁纸 4k').intent).toBe('image');
+  });
+
+  it('识别下载意图', () => {
+    expect(classifyByRules('Node.js 安装包下载').intent).toBe('download');
+    expect(classifyByRules('apk').intent).toBe('download');
+  });
+
+  it('识别网站意图', () => {
+    expect(classifyByRules('哔哩哔哩官网').intent).toBe('site');
+    expect(classifyByRules('site:example.com').intent).toBe('site');
+  });
+
+  it('默认回退到文章意图', () => {
+    const result = classifyByRules('黑洞是什么');
+    expect(result.intent).toBe('article');
+    expect(result.source).toBe('rule');
+    expect(result.confidence).toBeLessThan(0.5);
+  });
+});

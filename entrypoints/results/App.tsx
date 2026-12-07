@@ -1,0 +1,165 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { browser } from 'wxt/browser';
+import { INTENT_LABELS, type ContentItem, type IntentResult, type SearchResult } from '../../core/types';
+import { buildSections } from '../../core/render/sections';
+import { sendMessage } from '../../shared/messaging';
+import { ArticleCard } from '../../ui/ArticleCard';
+import { ImageCard } from '../../ui/ImageCard';
+import { VideoCard } from '../../ui/VideoCard';
+import { LinkCard } from '../../ui/LinkCard';
+
+type Stage = 'classifying' | 'searching' | 'done' | 'error';
+
+export default function App() {
+  const [query] = useState(() => new URLSearchParams(location.search).get('q')?.trim() ?? '');
+  const [input, setInput] = useState(query);
+  const [stage, setStage] = useState<Stage>('classifying');
+  const [intentResult, setIntentResult] = useState<IntentResult | null>(null);
+  const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!query) {
+      setError('缺少查询参数 q');
+      setStage('error');
+      return;
+    }
+    void run(query);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  async function run(q: string) {
+    setStage('classifying');
+    setError('');
+    setIntentResult(null);
+    setSearchResult(null);
+
+    const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query: q });
+    if (!classifyResponse.ok) {
+      setError(classifyResponse.error);
+      setStage('error');
+      return;
+    }
+    setIntentResult(classifyResponse.data);
+    setStage('searching');
+
+    const searchResponse = await sendMessage<SearchResult>({
+      type: 'search',
+      query: q,
+      intent: classifyResponse.data.intent,
+    });
+    if (!searchResponse.ok) {
+      setError(searchResponse.error);
+      setStage('error');
+      return;
+    }
+    setSearchResult(searchResponse.data);
+    setStage('done');
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = input.trim();
+    if (!trimmed) return;
+    const url = new URL(location.href);
+    url.searchParams.set('q', trimmed);
+    location.href = url.toString();
+  }
+
+  const sections = intentResult && searchResult ? buildSections(intentResult.intent, searchResult.items) : [];
+
+  return (
+    <div className="page">
+      <header className="topbar">
+        <span className="brand">AISearch</span>
+        <form className="search-form" onSubmit={submit}>
+          <input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="输入你想找的内容…"
+          />
+          <button type="submit" className="primary">
+            搜索
+          </button>
+        </form>
+        <button
+          type="button"
+          className="link"
+          onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/options.html') })}
+        >
+          设置
+        </button>
+      </header>
+
+      <main>
+        {intentResult && (
+          <div className="intent-bar">
+            <span>识别意图</span>
+            <strong className="intent-chip">{INTENT_LABELS[intentResult.intent]}</strong>
+            <span className="intent-source">
+              {intentResult.source === 'llm' ? 'LLM 识别' : '规则识别'}
+            </span>
+            {intentResult.reason && <span className="intent-reason">{intentResult.reason}</span>}
+          </div>
+        )}
+
+        {(stage === 'classifying' || stage === 'searching') && (
+          <div className="loading">
+            <span className="spinner" />
+            {stage === 'classifying' ? '正在识别搜索意图…' : '正在从各来源抓取内容…'}
+          </div>
+        )}
+
+        {stage === 'error' && <div className="notice error">出错了：{error}</div>}
+
+        {stage === 'done' && searchResult && (
+          <>
+            {sections.length === 0 && (
+              <div className="notice">
+                没有找到结果。
+                {searchResult.errors.length === 0 ? ' 试试输入 demo 查看渲染效果。' : ''}
+              </div>
+            )}
+
+            {sections.map((section) => (
+              <section key={section.intent} className="section">
+                <h2>
+                  {section.title}
+                  <span className="count">{section.items.length}</span>
+                </h2>
+                <div
+                  className={
+                    section.intent === 'image' ? 'image-grid' : section.intent === 'video' ? 'video-grid' : 'list'
+                  }
+                >
+                  {section.items.map((item) => renderCard(item))}
+                </div>
+              </section>
+            ))}
+
+            {searchResult.errors.length > 0 && (
+              <div className="source-errors">
+                部分来源请求失败：
+                {searchResult.errors.map((entry) => `${entry.backend}（${entry.message}）`).join('；')}
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function renderCard(item: ContentItem) {
+  switch (item.intent) {
+    case 'article':
+      return <ArticleCard key={item.id} item={item} />;
+    case 'image':
+      return <ImageCard key={item.id} item={item} />;
+    case 'video':
+      return <VideoCard key={item.id} item={item} />;
+    case 'site':
+    case 'download':
+      return <LinkCard key={item.id} item={item} />;
+  }
+}

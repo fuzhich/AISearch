@@ -1,0 +1,16 @@
+import { browser } from 'wxt/browser';
+import type { Intent, IntentResult, SearchResult } from '../core/types';
+
+export type ExtensionMessage =
+  | { type: 'classify'; query: string }
+  | { type: 'search'; query: string; intent: Intent };
+
+export type MessageResponse<T> = { ok: true; data: T } | { ok: false; error: string };
+
+export type ClassifyResponse = MessageResponse<IntentResult>;
+export type SearchResponse = MessageResponse<SearchResult>;
+
+export async function sendMessage<T>(message: ExtensionMessage): Promise<MessageResponse<T>> {
+  const response = await browser.runtime.sendMessage(message);
+  return response as MessageResponse<T>;
+}

@@ -2,12 +2,12 @@
 
 **意图驱动的搜索结果统一渲染层** — Chrome 浏览器扩展
 
-用户输入搜索词后，扩展用 LLM 自动识别搜索意图（文章 / 图片 / 视频 / 特定网站 / 下载资源），按意图从多个来源抓取内容，并在扩展页面内统一渲染、直接消费：
+用户输入搜索词后，扩展用 LLM（或规则）自动识别搜索意图（文章 / 图片 / 视频 / 特定网站 / 下载资源），按意图从多个来源抓取内容，并在扩展页面内统一渲染、直接消费：
 
-- 文章：正文抽取 + 来源引用 + PDF 阅读视图
-- 视频：页内直接播放（仅接入官方嵌入 / oEmbed / 开放 API）
-- 图片：画廊式浏览
-- 特定网站 / 下载资源：直达目标，跳过中间页与广告
+- 文章：标题 + 摘要卡片（阅读模式/PDF 视图在 Phase 2）
+- 图片：画廊式网格
+- 视频：页内直接播放（B站官方播放器嵌入）
+- 特定网站 / 下载资源：直达卡片（真实来源适配器在 Phase 2 接入）
 
 目标：减少跨站跳转与广告干扰，把"答案 + 内容消费"收进一个页面。
 
@@ -22,26 +22,42 @@
 | Morphic | 生成式 UI 渲染 | 借鉴其"意图 → JSON → 组件渲染"范式 |
 | SearXNG | 多引擎聚合检索 | 可作为检索后端，本项目补上意图路由与统一消费层 |
 
+## 开发
+
+技术栈：WXT (MV3) + React + TypeScript + zod + linkedom；测试 Vitest。
+
+```bash
+npm install
+npm run dev      # 开发模式
+npm run check    # 提交前必跑：typecheck + 单测 + 构建
+npm run build    # 产物在 .output/chrome-mv3/，用 Chrome "加载已解压的扩展程序"
+```
+
+无 LLM Key 也能用：意图识别回退到规则模式；数据来自 Bing（文章/图片）与哔哩哔哩搜索 API（视频）。设置页可启用 OpenAI 兼容的 LLM（DeepSeek / 智谱 / 百炼 / OpenAI 预设）。输入 `demo` 可离线查看全部卡片样式的演示数据。
+
 ## 仓库结构
 
 ```
 AISearch/
-├── README.md
-├── docs/                 # 设计文档
-│   └── 开题报告内容.md
-└── extension/            # Chrome 扩展源码（开发中）
+├── entrypoints/          # Chrome 入口：background / popup / results / options
+├── core/
+│   ├── types.ts          # 契约：Intent / ContentItem / SearchResult
+│   ├── intent/           # 意图识别：LLM + zod 校验 + 规则兜底
+│   ├── search/           # 检索适配器与注册表（bing / bing-images / bilibili / demo）
+│   └── render/           # 意图 → 分组视图
+├── ui/                   # 卡片组件（文章/图片/视频/链接）
+├── shared/               # storage、消息协议、HTML 工具
+├── tests/                # Vitest 单测
+└── docs/                 # 开题报告、开发日志（开发对接文件）
 ```
 
-## 开发状态
+## 进度
 
-- [x] 选题调研与开题报告（PPT v4 完成）
-- [ ] 意图类别清单与 MVP 范围确认
-- [ ] 扩展原型：意图识别 + 多源抓取 + 统一渲染
-- [ ] 分类型渲染：文章 / 图片 / 视频
-- [ ] 联调与演示
+- [x] Phase 1：基本可用的插件（意图识别 + 三个真实来源 + 统一渲染 + 设置页）
+- [ ] Phase 2：候选见 [docs/开发日志.md](docs/开发日志.md)（阅读模式、site/download 来源、更多检索后端）
 
 ## 技术约束
 
 - 默认仅支持 Chrome（Manifest V3）
-- 视频内容只接入官方嵌入 / oEmbed / 开放 API，避免盗链与版权风险
-- LLM API Key 不入库，通过扩展设置页本地配置
+- 视频只接官方嵌入，避免盗链与版权风险
+- 外部内容一律纯文本渲染，不注入外部 HTML；LLM API Key 仅存本机 storage

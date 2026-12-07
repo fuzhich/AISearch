@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeIntent, parseLlmIntent, stripCodeFence } from '../core/intent/schema';
+
+describe('parseLlmIntent', () => {
+  it('解析纯 JSON 输出', () => {
+    const result = parseLlmIntent('{"intent":"video","confidence":0.92,"reason":"想看视频"}');
+    expect(result).toEqual({ intent: 'video', confidence: 0.92, source: 'llm', reason: '想看视频' });
+  });
+
+  it('解析带 markdown 代码围栏的 JSON', () => {
+    const result = parseLlmIntent('```json\n{"intent":"image"}\n```');
+    expect(result.intent).toBe('image');
+    expect(result.confidence).toBe(0.7);
+  });
+
+  it('支持中文意图别名', () => {
+    expect(parseLlmIntent('{"intent":"下载"}').intent).toBe('download');
+  });
+
+  it('未知意图抛出错误', () => {
+    expect(() => parseLlmIntent('{"intent":"music"}')).toThrow('无法识别的意图');
+  });
+
+  it('非法 JSON 抛出错误', () => {
+    expect(() => parseLlmIntent('我觉得是视频')).toThrow();
+  });
+});
+
+describe('normalizeIntent', () => {
+  it('大小写归一', () => {
+    expect(normalizeIntent('VIDEO')).toBe('video');
+  });
+
+  it('未知值返回 null', () => {
+    expect(normalizeIntent('unknown')).toBeNull();
+  });
+});
+
+describe('stripCodeFence', () => {
+  it('无围栏时原样返回', () => {
+    expect(stripCodeFence(' {"a":1} ')).toBe('{"a":1}');
+  });
+});

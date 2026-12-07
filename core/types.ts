@@ -1,0 +1,64 @@
+export type Intent = 'article' | 'image' | 'video' | 'site' | 'download';
+
+export const INTENTS: Intent[] = ['article', 'image', 'video', 'site', 'download'];
+
+export const INTENT_LABELS: Record<Intent, string> = {
+  article: '文章',
+  image: '图片',
+  video: '视频',
+  site: '网站',
+  download: '下载资源',
+};
+
+export interface IntentResult {
+  intent: Intent;
+  confidence: number;
+  source: 'llm' | 'rule';
+  reason?: string;
+}
+
+interface BaseItem {
+  id: string;
+  title: string;
+  url: string;
+  source: string;
+}
+
+export interface ArticleItem extends BaseItem {
+  intent: 'article';
+  excerpt?: string;
+}
+
+export interface ImageItem extends BaseItem {
+  intent: 'image';
+  imageUrl: string;
+  thumbnailUrl?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface VideoItem extends BaseItem {
+  intent: 'video';
+  provider: 'bilibili';
+  embedUrl?: string;
+  coverUrl?: string;
+  author?: string;
+  duration?: string;
+  viewCount?: number;
+}
+
+export interface SiteItem extends BaseItem {
+  intent: 'site';
+  domain: string;
+}
+
+export interface DownloadItem extends BaseItem {
+  intent: 'download';
+}
+
+export type ContentItem = ArticleItem | ImageItem | VideoItem | SiteItem | DownloadItem;
+
+export interface SearchResult {
+  items: ContentItem[];
+  errors: { backend: string; message: string }[];
+}
