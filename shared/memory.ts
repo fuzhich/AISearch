@@ -3,12 +3,14 @@ import type { ContentItem } from '../core/types';
 import type { SearchRecord } from '../core/intent/context';
 
 const MEMORY_KEY = 'searchMemory';
-const MATERIALS_KEY = 'materials';
+const SESSION_MATERIALS_KEY = 'sessionMaterials';
 const PROFILE_KEY = 'memoryProfile';
 const PROFILE_UPDATED_KEY = 'profileUpdatedAt';
 const MAX_RECORDS = 30;
 const MAX_MATERIALS = 30;
 const DEDUPE_WINDOW_MS = 15_000;
+
+type SessionMaterialsMap = Record<string, StoredMaterial[]>;
 
 export type { SearchRecord };
 
@@ -56,7 +58,7 @@ export async function deleteMemory(timestamp: number): Promise<void> {
 }
 
 export async function clearMemory(): Promise<void> {
-  await browser.storage.local.remove([MEMORY_KEY, MATERIALS_KEY]);
+  await browser.storage.local.remove([MEMORY_KEY, SESSION_MATERIALS_KEY, 'materials']);
 }
 
 /** 记忆被 LLM 选用后累加使用次数（重要度信号） */
@@ -73,17 +75,28 @@ export async function touchMemories(timestamps: number[]): Promise<void> {
   await browser.storage.local.set({ [MEMORY_KEY]: next });
 }
 
-export async function getMaterials(): Promise<StoredMaterial[]> {
-  const stored = await browser.storage.local.get(MATERIALS_KEY);
-  const materials = stored[MATERIALS_KEY];
-  return Array.isArray(materials) ? (materials as StoredMaterial[]) : [];
+async function readSessionMaterialsMap(): Promise<SessionMaterialsMap> {
+  const stored = await browser.storage.local.get(SESSION_MATERIALS_KEY);
+  const map = stored[SESSION_MATERIALS_KEY];
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+  return map as SessionMaterialsMap;
 }
 
-export async function addMaterial(
+/** 资料按会话隔离：每个会话拥有自己的资料库 */
+export async function getSessionMaterials(sessionId: string): Promise<StoredMaterial[]> {
+  if (!sessionId) return [];
+  const map = await readSessionMaterialsMap();
+  const list = map[sessionId];
+  return Array.isArray(list) ? list : [];
+}
+
+export async function addSessionMaterial(
+  sessionId: string,
   item: ContentItem,
 ): Promise<{ material: StoredMaterial; created: boolean }> {
-  const materials = await getMaterials();
-  const existing = materials.find(
+  const map = await readSessionMaterialsMap();
+  const list = Array.isArray(map[sessionId]) ? map[sessionId]! : [];
+  const existing = list.find(
     (material) => material.item.url === item.url && material.item.intent === item.intent,
   );
   if (existing) return { material: existing, created: false };
@@ -93,17 +106,23 @@ export async function addMaterial(
     item,
     timestamp: Date.now(),
   };
-  await browser.storage.local.set({
-    [MATERIALS_KEY]: [material, ...materials].slice(0, MAX_MATERIALS),
-  });
+  map[sessionId] = [material, ...list].slice(0, MAX_MATERIALS);
+  await browser.storage.local.set({ [SESSION_MATERIALS_KEY]: map });
   return { material, created: true };
 }
 
-export async function deleteMaterial(id: string): Promise<void> {
-  const materials = await getMaterials();
-  await browser.storage.local.set({
-    [MATERIALS_KEY]: materials.filter((material) => material.id !== id),
-  });
+export async function deleteSessionMaterial(sessionId: string, id: string): Promise<void> {
+  const map = await readSessionMaterialsMap();
+  const list = Array.isArray(map[sessionId]) ? map[sessionId]! : [];
+  map[sessionId] = list.filter((material) => material.id !== id);
+  await browser.storage.local.set({ [SESSION_MATERIALS_KEY]: map });
+}
+
+export async function removeSessionMaterials(sessionId: string): Promise<void> {
+  const map = await readSessionMaterialsMap();
+  if (!(sessionId in map)) return;
+  delete map[sessionId];
+  await browser.storage.local.set({ [SESSION_MATERIALS_KEY]: map });
 }
 
 export async function getMemoryProfile(): Promise<string> {

@@ -18,6 +18,7 @@ const rawIntentSchema = z.object({
   rewrittenQuery: z.string().optional(),
   usedContext: z.boolean().optional(),
   usedMemoryIds: z.array(z.number()).optional(),
+  usedMaterialIds: z.array(z.number()).optional(),
   answerable: z.boolean().optional(),
   needsSearch: z.boolean().optional(),
 });
@@ -45,6 +46,9 @@ export function parseLlmIntent(rawText: string): IntentResult {
   const usedMemoryIds = (parsed.usedMemoryIds ?? []).filter(
     (id) => Number.isInteger(id) && id > 0,
   );
+  const usedMaterialIds = (parsed.usedMaterialIds ?? []).filter(
+    (id) => Number.isInteger(id) && id > 0,
+  );
   return {
     intent,
     confidence: parsed.confidence ?? 0.7,
@@ -53,6 +57,7 @@ export function parseLlmIntent(rawText: string): IntentResult {
     rewrittenQuery: rewrittenQuery || undefined,
     usedContext: parsed.usedContext ?? false,
     usedMemoryIds: usedMemoryIds.length > 0 ? usedMemoryIds : undefined,
+    usedMaterialIds: usedMaterialIds.length > 0 ? usedMaterialIds : undefined,
     answerable: parsed.answerable ?? false,
     needsSearch: parsed.needsSearch ?? true,
   };

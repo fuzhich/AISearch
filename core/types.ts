@@ -23,6 +23,8 @@ export interface IntentResult {
   contextQueries?: string[];
   /** LLM 本次选用的候选记忆编号（从 1 开始，对应 contextQueries 顺序） */
   usedMemoryIds?: number[];
+  /** LLM 本次选用的资料编号（从 1 开始，对应会话资料列表顺序；无关资料不应出现） */
+  usedMaterialIds?: number[];
   /** 本次查询是否已写入记忆 */
   memoryRecorded?: boolean;
   /** 是否为可直接作答的问答型查询（由分类器判断） */

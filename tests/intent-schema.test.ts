@@ -26,6 +26,14 @@ describe('parseLlmIntent', () => {
     expect(parseLlmIntent('{"intent":"article"}').needsSearch).toBe(true);
   });
 
+  it('解析本轮引用的资料编号', () => {
+    expect(
+      parseLlmIntent('{"intent":"article","usedMaterialIds":[2,1],"needsSearch":false}')
+        .usedMaterialIds,
+    ).toEqual([2, 1]);
+    expect(parseLlmIntent('{"intent":"article"}').usedMaterialIds).toBeUndefined();
+  });
+
   it('解析上下文改写字段', () => {
     const result = parseLlmIntent(
       '{"intent":"video","confidence":0.9,"rewrittenQuery":"黑洞 视频","usedContext":true}',

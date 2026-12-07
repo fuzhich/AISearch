@@ -17,7 +17,11 @@ export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
         {playing && item.videoUrl ? (
           <video src={item.videoUrl} controls autoPlay playsInline />
         ) : playing && item.embedUrl ? (
-          <iframe src={item.embedUrl} title={item.title} allowFullScreen allow="autoplay; fullscreen" />
+          <iframe
+            src={item.embedUrl}
+            title={item.title}
+            allow="autoplay; fullscreen; picture-in-picture"
+          />
         ) : (
           <button
             type="button"

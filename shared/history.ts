@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { ContentItem, Intent } from '../core/types';
 import type { AnswerResult } from '../core/answer/generate';
+import { removeSessionMaterials } from './memory';
 
 const SESSIONS_KEY = 'chatSessions';
 export const MAX_SESSIONS = 20;
@@ -48,6 +49,12 @@ export async function upsertSession(session: ChatSession): Promise<ChatSession[]
   const next = [session, ...sessions.filter((item) => item.id !== session.id)]
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_SESSIONS);
+
+  const kept = new Set(next.map((item) => item.id));
+  for (const evicted of sessions) {
+    if (!kept.has(evicted.id)) await removeSessionMaterials(evicted.id);
+  }
+
   await browser.storage.local.set({ [SESSIONS_KEY]: next });
   return next;
 }
@@ -55,6 +62,7 @@ export async function upsertSession(session: ChatSession): Promise<ChatSession[]
 export async function deleteSession(id: string): Promise<ChatSession[]> {
   const sessions = (await getSessions()).filter((session) => session.id !== id);
   await browser.storage.local.set({ [SESSIONS_KEY]: sessions });
+  await removeSessionMaterials(id);
   return sessions;
 }
 

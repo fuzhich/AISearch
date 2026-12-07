@@ -12,9 +12,9 @@ import { INTENT_LABELS, type ContentItem, type Intent, type IntentResult, type S
 import type { AnswerResult } from '../../core/answer/generate';
 import { buildSections } from '../../core/render/sections';
 import {
-  addMaterial,
-  deleteMaterial,
-  getMaterials,
+  addSessionMaterial,
+  deleteSessionMaterial,
+  getSessionMaterials,
   type StoredMaterial,
 } from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
@@ -142,16 +142,20 @@ export default function App() {
   }, [turns]);
 
   useEffect(() => {
-    void getMaterials().then(setMaterials);
-
     const listener = (
       changes: Record<string, { newValue?: unknown }>,
       areaName: string,
     ) => {
       if (areaName !== 'local') return;
-      const change = changes['materials'];
+      const change = changes['sessionMaterials'];
       if (!change) return;
-      setMaterials(Array.isArray(change.newValue) ? (change.newValue as StoredMaterial[]) : []);
+      const sessionId = sessionIdRef.current;
+      if (!sessionId) {
+        setMaterials([]);
+        return;
+      }
+      const map = change.newValue as Record<string, StoredMaterial[]> | undefined;
+      setMaterials(map && Array.isArray(map[sessionId]) ? map[sessionId]! : []);
     };
     browser.storage.onChanged.addListener(listener);
     const timer = toastTimer;
@@ -160,6 +164,15 @@ export default function App() {
       if (timer.current) window.clearTimeout(timer.current);
     };
   }, []);
+
+  useEffect(() => {
+    const sessionId = currentSessionId;
+    if (!sessionId) {
+      setMaterials([]);
+      return;
+    }
+    void getSessionMaterials(sessionId).then(setMaterials);
+  }, [currentSessionId]);
 
   useEffect(() => {
     if (turns.length === 0 && materials.length === 0) return;
@@ -215,7 +228,7 @@ export default function App() {
       { id, query, createdAt: Date.now(), status: 'loading', answerLoading: false },
     ]);
 
-    const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query });
+    const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query, sessionId });
     if (!classifyResponse.ok) {
       updateTurn(id, { status: 'error', error: classifyResponse.error });
       return;
@@ -253,9 +266,11 @@ export default function App() {
     if (isDemo) return;
 
     if (needsSearch) {
-      void sendMessage({ type: 'reflect-memory', query, intent: intent.intent }).catch(() => {
-        // 自动反思失败不打断主流程
-      });
+      void sendMessage({ type: 'reflect-memory', query, intent: intent.intent, sessionId }).catch(
+        () => {
+          // 自动反思失败不打断主流程
+        },
+      );
     }
 
     const answerHistory = turns
@@ -269,6 +284,8 @@ export default function App() {
       intent: intent.intent,
       items,
       history: answerHistory,
+      sessionId,
+      usedMaterialIds: intent.usedMaterialIds,
     });
     if (answerResponse.ok) {
       updateTurn(id, { answer: answerResponse.data, answerLoading: false });
@@ -315,6 +332,7 @@ export default function App() {
     setCurrentSessionId(session.id);
     setTurns(session.turns.map(restoreTurn));
     setInput('');
+    void getSessionMaterials(session.id).then(setMaterials);
     const url = new URL(location.href);
     url.searchParams.set('session', session.id);
     url.searchParams.delete('q');
@@ -325,6 +343,7 @@ export default function App() {
     sessionIdRef.current = null;
     setCurrentSessionId(null);
     setTurns([]);
+    setMaterials([]);
     setInput('');
     setHistoryOpen(false);
     const url = new URL(location.href);
@@ -383,8 +402,14 @@ export default function App() {
     setDropActive(false);
     const item = readDroppedItem(event);
     if (!item) return;
-    const { material, created } = await addMaterial(item);
-    setMaterials(await getMaterials());
+    let sessionId = sessionIdRef.current;
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      sessionIdRef.current = sessionId;
+      setCurrentSessionId(sessionId);
+    }
+    const { material, created } = await addSessionMaterial(sessionId, item);
+    setMaterials(await getSessionMaterials(sessionId));
     showToast(created ? `已收下资料「${material.item.title}」` : '这条资料已经在聊天里了');
   }
 
@@ -463,7 +488,13 @@ export default function App() {
                     <div className="chat-line right">
                       <MaterialMessage
                         material={event.material}
-                        onDelete={(id) => void deleteMaterial(id)}
+                        onDelete={(id) => {
+                          const sessionId = sessionIdRef.current;
+                          if (!sessionId) return;
+                          void deleteSessionMaterial(sessionId, id).then(async () => {
+                            setMaterials(await getSessionMaterials(sessionId));
+                          });
+                        }}
                       />
                     </div>
                     <div className="chat-line left">

@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import type { ContentItem, Intent, IntentResult, SearchResult } from '../core/types';
 
 export type ExtensionMessage =
-  | { type: 'classify'; query: string }
+  | { type: 'classify'; query: string; sessionId?: string }
   | { type: 'search'; query: string; effectiveQuery: string; intent: Intent }
   | {
       type: 'answer';
@@ -10,9 +10,11 @@ export type ExtensionMessage =
       intent: Intent;
       items: ContentItem[];
       history?: { query: string; answer: string }[];
+      sessionId?: string;
+      usedMaterialIds?: number[];
     }
   | { type: 'summarize-memory' }
-  | { type: 'reflect-memory'; query: string; intent: Intent };
+  | { type: 'reflect-memory'; query: string; intent: Intent; sessionId?: string };
 
 export type MessageResponse<T> = { ok: true; data: T } | { ok: false; error: string };
 

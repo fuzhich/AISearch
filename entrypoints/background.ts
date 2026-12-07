@@ -3,10 +3,10 @@ import type { MessageResponse, ExtensionMessage } from '../shared/messaging';
 import { getSettings } from '../shared/storage';
 import {
   addMemory,
-  getMaterials,
   getMemory,
   getMemoryProfile,
   getProfileUpdatedAt,
+  getSessionMaterials,
   saveMemoryProfile,
   saveProfileUpdatedAt,
   touchMemories,
@@ -36,7 +36,7 @@ export default defineBackground(() => {
 async function handleMessage(message: ExtensionMessage): Promise<MessageResponse<unknown>> {
   switch (message?.type) {
     case 'classify': {
-      return { ok: true, data: await handleClassify(message.query) };
+      return { ok: true, data: await handleClassify(message.query, message.sessionId) };
     }
     case 'search': {
       const data = await searchByIntent(message.effectiveQuery, message.intent);
@@ -48,20 +48,27 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
         return { ok: false, error: 'LLM 未启用' };
       }
       const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
-      const materials = settings.memoryEnabled
-        ? (await getMaterials()).slice(0, 6).map((stored) => ({
-            title: stored.item.title,
-            source: stored.item.source,
-            url: stored.item.url,
-            excerpt: stored.item.intent === 'article' ? stored.item.excerpt : undefined,
-            imageUrl:
-              stored.item.intent === 'image'
-                ? (stored.item.thumbnailUrl ?? stored.item.imageUrl)
-                : stored.item.intent === 'video'
-                  ? stored.item.coverUrl
-                  : undefined,
-          }))
-        : [];
+      const sessionMaterials =
+        settings.memoryEnabled && message.sessionId
+          ? (await getSessionMaterials(message.sessionId)).slice(0, 6)
+          : [];
+      const selectedIds = new Set(message.usedMaterialIds ?? []);
+      const selectedMaterials =
+        selectedIds.size > 0
+          ? sessionMaterials.filter((_, index) => selectedIds.has(index + 1))
+          : [];
+      const materials = selectedMaterials.map((stored) => ({
+        title: stored.item.title,
+        source: stored.item.source,
+        url: stored.item.url,
+        excerpt: stored.item.intent === 'article' ? stored.item.excerpt : undefined,
+        imageUrl:
+          stored.item.intent === 'image'
+            ? (stored.item.thumbnailUrl ?? stored.item.imageUrl)
+            : stored.item.intent === 'video'
+              ? stored.item.coverUrl
+              : undefined,
+      }));
       const data = await answerQuestion(settings, message.query, message.items, {
         profile,
         materials,
@@ -85,10 +92,10 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
         if (Date.now() - lastUpdated < 30_000) {
           return { ok: true, data: { updated: false } };
         }
-        const [records, currentProfile, materials] = await Promise.all([
+        const [records, currentProfile, sessionMaterials] = await Promise.all([
           getMemory(),
           getMemoryProfile(),
-          getMaterials(),
+          message.sessionId ? getSessionMaterials(message.sessionId) : Promise.resolve([]),
         ]);
         const profile = await reflectProfile(
           settings,
@@ -96,7 +103,7 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
           message.query,
           INTENT_LABELS[message.intent],
           records.slice(0, 5).map((record) => record.effectiveQuery),
-          materials.slice(0, 5).map((stored) => stored.item.title),
+          sessionMaterials.slice(0, 5).map((stored) => stored.item.title),
         );
         if (profile) {
           await saveMemoryProfile(profile);
@@ -122,15 +129,15 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
   }
 }
 
-async function handleClassify(query: string) {
+async function handleClassify(query: string, sessionId?: string) {
   const settings = await getSettings();
 
   const records = settings.memoryEnabled ? await getMemory() : [];
   const candidates = selectContextRecords(records, 30);
   const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
-  const materials = settings.memoryEnabled
-    ? (await getMaterials()).slice(0, 5).map((stored) => `${stored.item.title}（${stored.item.source}）`)
-    : [];
+  const sessionMaterials =
+    settings.memoryEnabled && sessionId ? (await getSessionMaterials(sessionId)).slice(0, 6) : [];
+  const materials = sessionMaterials.map((stored) => `${stored.item.title}（${stored.item.source}）`);
 
   const result = await classifyQuery(query, settings, {
     profile,

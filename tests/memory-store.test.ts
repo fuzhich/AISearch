@@ -27,14 +27,14 @@ vi.mock('wxt/browser', () => ({
 }));
 
 import {
-  addMaterial,
   addMemory,
+  addSessionMaterial,
   clearMemory,
-  deleteMaterial,
+  deleteSessionMaterial,
   deleteMemory,
-  getMaterials,
   getMemory,
   getMemoryProfile,
+  getSessionMaterials,
   saveMemoryProfile,
   touchMemories,
   updateMemory,
@@ -105,7 +105,7 @@ describe('记忆存储', () => {
   });
 });
 
-describe('资料盒', () => {
+describe('会话资料库', () => {
   const articleItem: ContentItem = {
     intent: 'article',
     id: 'a1',
@@ -115,26 +115,37 @@ describe('资料盒', () => {
   };
 
   it('新增资料并按 URL+意图去重', async () => {
-    const first = await addMaterial(articleItem);
+    const first = await addSessionMaterial('s1', articleItem);
     expect(first.created).toBe(true);
-    const second = await addMaterial(articleItem);
+    const second = await addSessionMaterial('s1', articleItem);
     expect(second.created).toBe(false);
-    const stored = await getMaterials();
+    const stored = await getSessionMaterials('s1');
     expect(stored).toHaveLength(1);
     expect(stored[0]!.item.title).toBe('黑洞_百科');
   });
 
+  it('资料按会话隔离', async () => {
+    await addSessionMaterial('s1', articleItem);
+    expect(await getSessionMaterials('s2')).toHaveLength(0);
+    expect(await getSessionMaterials('s1')).toHaveLength(1);
+
+    const other: ContentItem = { ...articleItem, id: 'a2', url: 'https://example.com/other' };
+    await addSessionMaterial('s2', other);
+    expect(await getSessionMaterials('s1')).toHaveLength(1);
+    expect(await getSessionMaterials('s2')).toHaveLength(1);
+  });
+
   it('删除单条资料', async () => {
-    const { material: created } = await addMaterial(articleItem);
-    await deleteMaterial(created.id);
-    expect(await getMaterials()).toHaveLength(0);
+    const { material: created } = await addSessionMaterial('s1', articleItem);
+    await deleteSessionMaterial('s1', created.id);
+    expect(await getSessionMaterials('s1')).toHaveLength(0);
   });
 
   it('清空记忆同时清除搜索记录与资料', async () => {
     await addMemory(record('黑洞', 9000));
-    await addMaterial(articleItem);
+    await addSessionMaterial('s1', articleItem);
     await clearMemory();
     expect(await getMemory()).toHaveLength(0);
-    expect(await getMaterials()).toHaveLength(0);
+    expect(await getSessionMaterials('s1')).toHaveLength(0);
   });
 });
