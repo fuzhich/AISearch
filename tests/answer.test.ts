@@ -112,4 +112,24 @@ describe('parseAnswerText', () => {
     expect(result.answer).toBe('图中的人物是五条悟。');
     expect(result.followUps).toEqual([]);
   });
+
+  it('正文后附带 JSON 信封时取结构化内容', () => {
+    const raw =
+      '你好！图片里的人物是乙骨忧太。\n\n' +
+      '{"answer":"你好！图片里的人物是乙骨忧太。","followUps":["图里是乙骨忧太吗？","帮我找壁纸"],"confidence":0.72}';
+    const result = parseAnswerText(raw);
+    expect(result.answer).toBe('你好！图片里的人物是乙骨忧太。');
+    expect(result.followUps).toEqual(['图里是乙骨忧太吗？', '帮我找壁纸']);
+  });
+
+  it('正文后附带无效 JSON 时剥离残留', () => {
+    const result = parseAnswerText('图中人物是乙骨忧太。\n{"foo":"bar"}');
+    expect(result.answer).toBe('图中人物是乙骨忧太。');
+    expect(result.followUps).toEqual([]);
+  });
+
+  it('截断的 JSON 信封被剥离', () => {
+    const result = parseAnswerText('图中人物是乙骨忧太。\n{"answer":"图中人物是乙骨忧太。","followUps":[');
+    expect(result.answer).toBe('图中人物是乙骨忧太。');
+  });
 });

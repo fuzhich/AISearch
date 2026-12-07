@@ -52,7 +52,7 @@ const ANSWER_SYSTEM_PROMPT = `你是 AISearch 的 AI 搜索助手。回答时可
 3. 引用本次搜索结果时用方括号编号标注，如 [1]、[2][3]；引用用户选中的资料时用「资料库：标题」标注。历史消息里出现的编号引用已失效，不要复用。
 4. 中文回答，120-220 字，最多 3 个短段落，不要使用 Markdown 标题或列表符号。
 5. 基于问题与回答，给出 2-3 个用户可能继续追问的简短问题（每条不超过 18 字）。
-只输出 JSON：{"answer":"回答正文","followUps":["问题1","问题2"],"confidence":0到1的小数}`;
+只输出 JSON：{"answer":"回答正文","followUps":["问题1","问题2"],"confidence":0到1的小数}。不要在 JSON 前后输出任何其他文字；如果无法输出 JSON，就只输出纯文本答案，绝不能同时输出文本和 JSON。`;
 
 const answerSchema = z.object({
   answer: z.string().min(1),
@@ -96,23 +96,78 @@ export function buildAnswerPrompt(query: string, sources: AnswerSource[], profil
   return `${profileText}用户问题：${query}\n\n本次搜索结果：\n${sourceText || '（本次没有进行网络搜索。请基于用户资料、对话历史与常识简洁回答；不要编造具体数据或来源编号）'}`;
 }
 
-export function parseAnswerText(raw: string): { answer: string; followUps: string[] } {
-  const trimmed = stripCodeFence(raw);
+function parseAnswerEnvelope(text: string): { answer: string; followUps: string[] } | null {
   try {
-    const parsed = answerSchema.parse(JSON.parse(trimmed));
+    const parsed = answerSchema.parse(JSON.parse(text));
     const followUps = (parsed.followUps ?? [])
       .map((item) => item.trim())
       .filter(Boolean)
       .slice(0, 3);
     return { answer: parsed.answer.trim(), followUps };
-  } catch (error) {
-    // 模型偶尔直接输出纯文本答案：兜底当作回答正文
-    if (!trimmed.startsWith('{')) {
-      const answer = trimmed.trim();
-      if (answer) return { answer: answer.slice(0, 600), followUps: [] };
-    }
-    throw error;
+  } catch {
+    return null;
   }
+}
+
+/** 找出文本中所有成对的 JSON 对象片段（感知字符串内的括号） */
+function findJsonBlocks(text: string): { start: number; end: number; block: string }[] {
+  const blocks: { start: number; end: number; block: string }[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escape = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escape) escape = false;
+      else if (char === '\\') escape = true;
+      else if (char === '"') inString = false;
+      continue;
+    }
+    if (char === '"') {
+      if (depth > 0) inString = true;
+      continue;
+    }
+    if (char === '{') {
+      if (depth === 0) start = index;
+      depth += 1;
+    } else if (char === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        blocks.push({ start, end: index + 1, block: text.slice(start, index + 1) });
+        start = -1;
+      }
+    }
+  }
+  return blocks;
+}
+
+export function parseAnswerText(raw: string): { answer: string; followUps: string[] } {
+  const trimmed = stripCodeFence(raw).trim();
+
+  // 1) 整段就是 JSON 信封
+  const direct = parseAnswerEnvelope(trimmed);
+  if (direct) return direct;
+
+  // 2) 文本中夹带 JSON（模型常见：先输出正文，再附 JSON）
+  const blocks = findJsonBlocks(trimmed);
+  for (const item of blocks) {
+    const parsed = parseAnswerEnvelope(item.block);
+    if (parsed) return parsed;
+  }
+
+  // 3) 纯文本兜底：剥掉无效的 JSON 残留，只保留正文
+  let text = trimmed;
+  for (const item of [...blocks].reverse()) {
+    text = text.slice(0, item.start) + text.slice(item.end);
+  }
+  const strayIndex = text.search(/\{\s*"answer"/);
+  if (strayIndex >= 0) text = text.slice(0, strayIndex);
+  text = text.trim();
+
+  if (!text) throw new Error('回答解析失败：未找到有效内容');
+  return { answer: text.slice(0, 800), followUps: [] };
 }
 
 export async function answerQuestion(
