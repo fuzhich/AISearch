@@ -1,6 +1,7 @@
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type DragEvent,
@@ -75,6 +76,7 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const [viewing, setViewing] = useState<ContentItem | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
   const centerScrollRef = useRef(0);
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
@@ -306,6 +308,7 @@ export default function App() {
     sessionIdRef.current = session.id;
     setCurrentSessionId(session.id);
     setTurns(session.turns.map(restoreTurn));
+    setExpandedSections({});
     setInput('');
     void getSessionMaterials(session.id).then(setMaterials);
     const url = new URL(location.href);
@@ -319,6 +322,7 @@ export default function App() {
     setCurrentSessionId(null);
     setTurns([]);
     setMaterials([]);
+    setExpandedSections({});
     setInput('');
     setHistoryOpen(false);
     const url = new URL(location.href);
@@ -420,11 +424,17 @@ export default function App() {
     if (!source || !turn.items) return;
     const item = turn.items.find((entry) => entry.intent === 'article' && entry.url === source.url);
     if (!item) return;
-    const element = document.getElementById(`result-${turn.id}-${item.id}`);
-    if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    element.classList.add('flash');
-    window.setTimeout(() => element.classList.remove('flash'), 1600);
+
+    const sectionKey = `${turn.id}:${item.intent}`;
+    setExpandedSections((prev) => (prev[sectionKey] ? prev : { ...prev, [sectionKey]: true }));
+
+    window.setTimeout(() => {
+      const element = document.getElementById(`result-${turn.id}-${item.id}`);
+      if (!element) return;
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.classList.add('flash');
+      window.setTimeout(() => element.classList.remove('flash'), 1600);
+    }, 80);
   }
 
   const feed: FeedEvent[] = [
@@ -586,6 +596,10 @@ export default function App() {
                         intent={turn.intent ?? 'article'}
                         turnId={turn.id}
                         onOpen={openViewer}
+                        expandedSections={expandedSections}
+                        onToggleSection={(key) =>
+                          setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }))
+                        }
                       />
                     )}
 
@@ -744,44 +758,108 @@ function MaterialMessage({
   );
 }
 
+function sectionGridClass(intent: Intent): string {
+  if (intent === 'image') return 'image-grid';
+  if (intent === 'video') return 'video-grid';
+  if (intent === 'map') return 'map-grid';
+  if (intent === 'data') return 'data-grid';
+  return 'list';
+}
+
 function ResultSections({
   items,
   intent,
   turnId,
   onOpen,
+  expandedSections,
+  onToggleSection,
 }: {
   items: ContentItem[];
   intent: Intent;
   turnId: number;
   onOpen: (item: ContentItem) => void;
+  expandedSections: Record<string, boolean>;
+  onToggleSection: (key: string) => void;
 }) {
   const sections = buildSections(intent, items);
   return (
     <>
-      {sections.map((section) => (
-        <section key={section.intent} className="section">
-          <h2>
-            {section.title}
-            <span className="count">{section.items.length}</span>
-          </h2>
-          <div
-            className={
-              section.intent === 'image'
-                ? 'image-grid'
-                : section.intent === 'video'
-                  ? 'video-grid'
-                  : section.intent === 'map'
-                    ? 'map-grid'
-                    : section.intent === 'data'
-                      ? 'data-grid'
-                      : 'list'
-            }
-          >
-            {section.items.map((item) => renderCard(item, turnId, onOpen))}
-          </div>
-        </section>
-      ))}
+      {sections.map((section) => {
+        const sectionKey = `${turnId}:${section.intent}`;
+        return (
+          <ResultSectionBlock
+            key={section.intent}
+            sectionKey={sectionKey}
+            title={section.title}
+            intent={section.intent}
+            items={section.items}
+            turnId={turnId}
+            onOpen={onOpen}
+            expanded={Boolean(expandedSections[sectionKey])}
+            onToggle={onToggleSection}
+          />
+        );
+      })}
     </>
+  );
+}
+
+function ResultSectionBlock({
+  sectionKey,
+  title,
+  intent,
+  items,
+  turnId,
+  onOpen,
+  expanded,
+  onToggle,
+}: {
+  sectionKey: string;
+  title: string;
+  intent: Intent;
+  items: ContentItem[];
+  turnId: number;
+  onOpen: (item: ContentItem) => void;
+  expanded: boolean;
+  onToggle: (key: string) => void;
+}) {
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [columns, setColumns] = useState(1);
+
+  useLayoutEffect(() => {
+    const element = gridRef.current;
+    if (!element) return;
+    const update = () => {
+      const template = getComputedStyle(element).gridTemplateColumns;
+      const count = template.split(' ').filter(Boolean).length;
+      if (count > 0) setColumns(count);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const first = items[0];
+  const firstFullWidth = first?.intent === 'data' && first.data.kind === 'table';
+  const rowSize = firstFullWidth ? 1 : Math.max(1, columns);
+  const visible = expanded ? items : items.slice(0, rowSize);
+
+  return (
+    <section className="section">
+      <h2>
+        {title}
+        <span className="count">{items.length}</span>
+        {items.length > rowSize && (
+          <button type="button" className="section-toggle" onClick={() => onToggle(sectionKey)}>
+            {expanded ? '收起' : '展开全部'}
+          </button>
+        )}
+      </h2>
+      <div ref={gridRef} className={sectionGridClass(intent)}>
+        {visible.map((item) => renderCard(item, turnId, onOpen))}
+      </div>
+    </section>
   );
 }
 

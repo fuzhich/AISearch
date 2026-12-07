@@ -326,6 +326,24 @@ main {
   padding: 1px 9px;
 }
 
+.section-toggle {
+  margin-left: auto;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 3px 12px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.section-toggle:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
 .list, .video-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 
 .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
