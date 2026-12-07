@@ -11,6 +11,9 @@ import { pexelsBackend } from './adapters/pexels';
 import { deepseekSearchBackend } from './adapters/deepseek-search';
 import { audiusBackend } from './adapters/audius';
 import { amapBackend } from './adapters/amap';
+import { frankfurterBackend } from './adapters/frankfurter';
+import { openMeteoBackend } from './adapters/open-meteo';
+import { worldBankBackend } from './adapters/worldbank';
 import { demoBackend } from './adapters/demo';
 
 const BACKENDS: SearchBackend[] = [
@@ -21,6 +24,9 @@ const BACKENDS: SearchBackend[] = [
   deepseekSearchBackend,
   audiusBackend,
   amapBackend,
+  frankfurterBackend,
+  openMeteoBackend,
+  worldBankBackend,
   demoBackend,
 ];
 

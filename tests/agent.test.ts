@@ -188,6 +188,41 @@ describe('executeAgentTool · search', () => {
     expect(output).toContain('自动补充');
   });
 
+  it('模型误用 article 时自动补充数据图表', async () => {
+    const calls: string[] = [];
+    const chart: ContentItem = {
+      intent: 'data',
+      id: 'wb1',
+      title: '中国GDP（2023-2024）',
+      url: 'https://data.worldbank.org/',
+      source: '世界银行',
+      provider: 'worldbank',
+      chartType: 'area',
+      labels: ['2023', '2024'],
+      series: [{ name: 'GDP', values: [1, 2] }],
+    };
+    const state = makeState();
+    const output = await executeAgentTool(
+      call('search', { query: '中国 GDP 走势', intent: 'article', limit: 6 }),
+      makeInput(),
+      state,
+      {
+        search: async (_query, intent) => {
+          calls.push(intent);
+          return {
+            items: intent === 'data' ? [chart] : [article('a1', 'https://example.com/a1')],
+            errors: [],
+          };
+        },
+      },
+      3,
+    );
+
+    expect(calls).toEqual(['article', 'data']);
+    expect(state.items.some((item) => item.intent === 'data')).toBe(true);
+    expect(output).toContain('自动补充');
+  });
+
   it('超过检索次数上限时拒绝执行', async () => {
     const state = makeState();
     state.searches = 2;

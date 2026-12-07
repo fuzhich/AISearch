@@ -14,6 +14,10 @@ const PATTERNS: { intent: Intent; regex: RegExp }[] = [
     regex: /地图|导航|路线|怎么走|附近|公交|地铁|地址/,
   },
   {
+    intent: 'data',
+    regex: /数据|图表|统计|趋势|走势|排名|汇率|兑人民币|美元兑|gdp|国内生产总值|人口|通胀|cpi|失业率|天气|气温|温度|预报/,
+  },
+  {
     intent: 'audio',
     regex: /音乐|歌曲|单曲|专辑|歌单|听歌|音频|ost|bgm|\bmp3\b|\bflac\b/,
   },

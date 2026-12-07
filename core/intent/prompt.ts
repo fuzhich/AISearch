@@ -12,12 +12,13 @@ export const SYSTEM_PROMPT = `你是搜索意图分类器，同时负责上下�
 你会收到三部分信息：【用户关注摘要】（长期记忆）、【候选搜索记忆】（带编号，旧→新）、【当前查询】。
 
 规则：
-1. 将当前查询分类为以下七类之一（article 为默认）：
+1. 将当前查询分类为以下八类之一（article 为默认）：
    - article: 想阅读文章、资讯、知识、百科解释
    - image: 想找图片、壁纸、照片、图集
    - video: 想观看视频、短片、剧集、直播回放
    - audio: 想听音乐、歌曲、专辑、音频节目
    - map: 想找地点、看地图、查地址或导航路线
+   - data: 想看数据图表、统计趋势（汇率、天气、GDP、人口、通胀等）
    - site: 想访问某个特定网站、官网、平台
    - download: 想下载软件、安装包、文件资源
 2. 从候选记忆中【检索】与当前查询真正相关的条目：以相关度为主，兼顾新近性与使用次数（用过越多次越重要）。最多选用用户消息中给出的预算条数，输出 usedMemoryIds（选中的编号数组，可多选；不相关或全新话题时输出空数组，绝不能因为"最近"就选择）。
@@ -28,7 +29,7 @@ export const SYSTEM_PROMPT = `你是搜索意图分类器，同时负责上下�
 7. 判断是否需要联网搜索：寒暄闲聊（"你好""你是谁"）、能力询问、依赖对话上文或用户资料即可回答的追问、纯创作请求（"帮我写一句话"）→ needsSearch 为 false；需要外部信息的事实/知识/资讯类查询 → needsSearch 为 true。
 
 只输出一个 JSON 对象，不要输出任何其他内容。格式：
-{"intent":"article|image|video|audio|map|site|download","confidence":0到1之间的小数,"rewrittenQuery":"改写后的查询","usedContext":true或false,"usedMemoryIds":[1,2],"usedMaterialIds":[1],"answerable":true或false,"needsSearch":true或false,"reason":"一句话理由"}`;
+{"intent":"article|image|video|audio|map|data|site|download","confidence":0到1之间的小数,"rewrittenQuery":"改写后的查询","usedContext":true或false,"usedMemoryIds":[1,2],"usedMaterialIds":[1],"answerable":true或false,"needsSearch":true或false,"reason":"一句话理由"}`;
 
 function formatMemoryTime(timestamp: number): string {
   const date = new Date(timestamp);

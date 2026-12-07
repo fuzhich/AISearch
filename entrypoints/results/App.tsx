@@ -36,6 +36,7 @@ import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
 import { AudioCard } from '../../ui/AudioCard';
 import { MapCard } from '../../ui/MapCard';
+import { DataCard } from '../../ui/DataCard';
 import { LinkCard } from '../../ui/LinkCard';
 
 type Panel = 'settings' | null;
@@ -772,7 +773,9 @@ function ResultSections({
                   ? 'video-grid'
                   : section.intent === 'map'
                     ? 'map-grid'
-                    : 'list'
+                    : section.intent === 'data'
+                      ? 'data-grid'
+                      : 'list'
             }
           >
             {section.items.map((item) => renderCard(item, turnId, onOpen))}
@@ -805,6 +808,8 @@ function renderCard(item: ContentItem, turnId: number, onOpen: (item: ContentIte
       return <AudioCard key={item.id} id={anchorId} item={item} />;
     case 'map':
       return <MapCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
+    case 'data':
+      return <DataCard key={item.id} id={anchorId} item={item} />;
     case 'site':
     case 'download':
       return <LinkCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;

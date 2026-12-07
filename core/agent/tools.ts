@@ -67,7 +67,7 @@ export function buildAgentTools(input: AgentInput, materialCap: number): ChatToo
       type: 'function',
       function: {
         name: 'search',
-        description: `检索互联网内容（文章/图片/视频/音乐/地图地点），返回带摘要的结果列表。最多调用 ${input.maxSearches} 次；复杂需求可拆成多个子查询分次检索，简单问题一次即可。`,
+        description: `检索互联网内容（文章/图片/视频/音乐/地图地点/数据图表），返回带摘要的结果列表。最多调用 ${input.maxSearches} 次；复杂需求可拆成多个子查询分次检索，简单问题一次即可。`,
         parameters: {
           type: 'object',
           properties: {
@@ -75,7 +75,7 @@ export function buildAgentTools(input: AgentInput, materialCap: number): ChatToo
             intent: {
               type: 'string',
               enum: [...INTENTS],
-              description: '要检索的内容类型，默认 article；图片用 image，视频用 video，音乐用 audio，地点/地图用 map',
+              description: '要检索的内容类型，默认 article；图片 image，视频 video，音乐 audio，地点 map，数据图表 data（汇率/天气/GDP/统计走势）',
             },
             limit: {
               type: 'integer',
@@ -183,7 +183,8 @@ async function runSearchTool(
   const rawIntent = isIntent(args.intent) ? args.intent : 'article';
   const ruleIntent = classifyByRules(query).intent;
   const supplementalIntent =
-    rawIntent === 'article' && (ruleIntent === 'audio' || ruleIntent === 'map')
+    rawIntent === 'article' &&
+    (ruleIntent === 'audio' || ruleIntent === 'map' || ruleIntent === 'data')
       ? ruleIntent
       : null;
   const intent = supplementalIntent ?? rawIntent;
@@ -226,12 +227,15 @@ async function runSearchTool(
   });
 
   const lacksNative =
-    (intent === 'audio' || intent === 'map') && !added.some((item) => item.intent === intent);
-  const missingHint = lacksNative
-    ? intent === 'map'
+    (intent === 'audio' || intent === 'map' || intent === 'data') &&
+    !added.some((item) => item.intent === intent);
+  const missingHint = !lacksNative
+    ? ''
+    : intent === 'map'
       ? '\n（地图资源暂无结果：需在设置 → 数据源配置高德地图 Key；以下为网页索引）'
-      : '\n（音乐资源暂无结果：以下为网页索引，可换英文曲名/歌手再试）'
-    : '';
+      : intent === 'data'
+        ? '\n（数据源暂无结果：可尝试汇率、天气、GDP、人口等数据类查询；以下为网页索引）'
+        : '\n（音乐资源暂无结果：以下为网页索引，可换英文曲名/歌手再试）';
 
   const supplementNote = supplementalIntent
     ? `（该查询属于${INTENT_LABELS[supplementalIntent]}类，已自动补充${INTENT_LABELS[supplementalIntent]}资源检索）`

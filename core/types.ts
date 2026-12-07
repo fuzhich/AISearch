@@ -1,4 +1,12 @@
-export type Intent = 'article' | 'image' | 'video' | 'audio' | 'map' | 'site' | 'download';
+export type Intent =
+  | 'article'
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'map'
+  | 'data'
+  | 'site'
+  | 'download';
 
 export const INTENTS: Intent[] = [
   'article',
@@ -6,6 +14,7 @@ export const INTENTS: Intent[] = [
   'video',
   'audio',
   'map',
+  'data',
   'site',
   'download',
 ];
@@ -16,6 +25,7 @@ export const INTENT_LABELS: Record<Intent, string> = {
   video: '视频',
   audio: '音乐',
   map: '地图',
+  data: '数据',
   site: '网站',
   download: '下载资源',
 };
@@ -97,6 +107,24 @@ export interface MapItem extends BaseItem {
   mapImageUrl: string;
 }
 
+export type ChartType = 'line' | 'bar' | 'area' | 'pie';
+
+export interface ChartSeries {
+  name: string;
+  values: number[];
+  color?: string;
+}
+
+export interface DataItem extends BaseItem {
+  intent: 'data';
+  provider: 'frankfurter' | 'open-meteo' | 'worldbank';
+  chartType: ChartType;
+  labels: string[];
+  series: ChartSeries[];
+  unit?: string;
+  summary?: string;
+}
+
 export interface SiteItem extends BaseItem {
   intent: 'site';
   domain: string;
@@ -112,6 +140,7 @@ export type ContentItem =
   | VideoItem
   | AudioItem
   | MapItem
+  | DataItem
   | SiteItem
   | DownloadItem;
 

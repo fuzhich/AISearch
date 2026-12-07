@@ -102,7 +102,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="side-foot">v0.1.0 · Phase 14</div>
+        <div className="side-foot">v0.1.0 · Phase 15</div>
       </aside>
 
       <main className="content">
@@ -365,8 +365,9 @@ export default function App() {
           <section>
             <h2>关于</h2>
             <p className="hint">
-              AISearch v0.1.0 · Phase 14。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
-              Audius 音乐 / 高德地图（可选）/ DeepSeek 搜索（可选）/ Pexels（可选）。
+              AISearch v0.1.0 · Phase 15。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
+              Audius 音乐 / 高德地图（可选）/ Frankfurter 汇率 / Open-Meteo 天气 /
+              世界银行开放数据 / DeepSeek 搜索（可选）/ Pexels（可选）。
             </p>
             <p className="hint">
               AI 采用工具调用循环：模型自主调用 search / use_materials / recall_memory /

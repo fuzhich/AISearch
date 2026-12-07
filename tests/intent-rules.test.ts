@@ -32,6 +32,12 @@ describe('classifyByRules', () => {
     expect(classifyByRules('附近的地铁站').intent).toBe('map');
   });
 
+  it('识别数据意图', () => {
+    expect(classifyByRules('美元兑人民币汇率走势').intent).toBe('data');
+    expect(classifyByRules('上海未来一周天气').intent).toBe('data');
+    expect(classifyByRules('中国 GDP 数据').intent).toBe('data');
+  });
+
   it('默认回退到文章意图', () => {
     const result = classifyByRules('黑洞是什么');
     expect(result.intent).toBe('article');
