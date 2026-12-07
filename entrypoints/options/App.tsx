@@ -204,6 +204,24 @@ export default function App() {
               </select>
             </label>
 
+            <label>
+              资料关联程度（{settings.materialAffinity}）
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="10"
+                value={settings.materialAffinity}
+                onChange={(event) =>
+                  setSettings({ ...settings, materialAffinity: Number(event.target.value) })
+                }
+              />
+            </label>
+            <p className="hint">
+              0 = 完全不引用资料库；数值越高，回答越容易参考资料（最多 3 条）。默认 50 =
+              仅在相关问题/明确指代时引用。
+            </p>
+
             <div className="actions wrap">
               <button type="button" className="primary" onClick={() => void save()}>
                 保存

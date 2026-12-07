@@ -1,8 +1,16 @@
-import type { DragEvent } from 'react';
+import type { DragEvent, MouseEvent } from 'react';
 import type { SiteItem, DownloadItem } from '../core/types';
 import { onItemDragStart } from './drag';
 
-export function LinkCard({ item, id }: { item: SiteItem | DownloadItem; id?: string }) {
+export function LinkCard({
+  item,
+  id,
+  onOpen,
+}: {
+  item: SiteItem | DownloadItem;
+  id?: string;
+  onOpen?: () => void;
+}) {
   const badge = item.intent === 'site' ? '直达' : '下载';
   return (
     <article
@@ -10,7 +18,12 @@ export function LinkCard({ item, id }: { item: SiteItem | DownloadItem; id?: str
       className="card link-card"
       draggable
       onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
-      title="拖动卡片到右侧资料盒可收藏"
+      onClick={(event: MouseEvent<HTMLElement>) => {
+        if (!onOpen) return;
+        event.preventDefault();
+        onOpen();
+      }}
+      title="点击在中间栏打开，拖动可收藏到资料库"
     >
       <h3>
         <a href={item.url} target="_blank" rel="noreferrer">

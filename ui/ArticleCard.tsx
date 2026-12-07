@@ -1,15 +1,28 @@
-import type { DragEvent } from 'react';
+import type { DragEvent, MouseEvent } from 'react';
 import type { ArticleItem } from '../core/types';
 import { onItemDragStart } from './drag';
 
-export function ArticleCard({ item, id }: { item: ArticleItem; id?: string }) {
+export function ArticleCard({
+  item,
+  id,
+  onOpen,
+}: {
+  item: ArticleItem;
+  id?: string;
+  onOpen?: () => void;
+}) {
   return (
     <article
       id={id}
       className="card article-card"
       draggable
       onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
-      title="拖动卡片到右侧资料盒可收藏"
+      onClick={(event: MouseEvent<HTMLElement>) => {
+        if (!onOpen) return;
+        event.preventDefault();
+        onOpen();
+      }}
+      title="点击在中间栏打开，拖动可收藏到资料库"
     >
       <h3>
         <a href={item.url} target="_blank" rel="noreferrer">

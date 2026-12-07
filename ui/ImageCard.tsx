@@ -1,8 +1,16 @@
-import type { DragEvent } from 'react';
+import type { DragEvent, MouseEvent } from 'react';
 import type { ImageItem } from '../core/types';
 import { onItemDragStart } from './drag';
 
-export function ImageCard({ item, id }: { item: ImageItem; id?: string }) {
+export function ImageCard({
+  item,
+  id,
+  onOpen,
+}: {
+  item: ImageItem;
+  id?: string;
+  onOpen?: () => void;
+}) {
   return (
     <a
       id={id}
@@ -13,6 +21,11 @@ export function ImageCard({ item, id }: { item: ImageItem; id?: string }) {
       title={item.title}
       draggable
       onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
+      onClick={(event: MouseEvent<HTMLElement>) => {
+        if (!onOpen) return;
+        event.preventDefault();
+        onOpen();
+      }}
     >
       <img
         src={item.thumbnailUrl ?? item.imageUrl}

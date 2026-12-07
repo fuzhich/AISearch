@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { selectContextQueries, type SearchRecord } from '../core/intent/context';
-import { buildMemoryPrompt } from '../core/intent/prompt';
+import {
+  buildMemoryPrompt,
+  materialPolicyText,
+  maxMaterialsForAffinity,
+} from '../core/intent/prompt';
 
 function record(effectiveQuery: string, timestamp: number, query = effectiveQuery): SearchRecord {
   return { query, effectiveQuery, intent: 'article', timestamp };
@@ -62,5 +66,17 @@ describe('buildMemoryPrompt（记忆 = 分层 prompt）', () => {
   it('显示检索预算与候选总数', () => {
     const prompt = buildMemoryPrompt('黑洞', '', [record('黑洞', 1)], [], 3);
     expect(prompt).toContain('共 1 条；本次最多选用 3 条');
+  });
+
+  it('按资料关联程度映射引用上限与策略', () => {
+    expect(maxMaterialsForAffinity(0)).toBe(0);
+    expect(maxMaterialsForAffinity(20)).toBe(1);
+    expect(maxMaterialsForAffinity(50)).toBe(2);
+    expect(maxMaterialsForAffinity(90)).toBe(3);
+    expect(materialPolicyText(0)).toContain('禁用资料引用');
+
+    const prompt = buildMemoryPrompt('猫', '', [], ['资料A'], 5, 0);
+    expect(prompt).toContain('【资料引用策略】');
+    expect(prompt).toContain('禁用资料引用');
   });
 });

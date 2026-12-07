@@ -11,6 +11,8 @@ export interface MemoryContext {
   materials: string[];
   /** 本次最多允许选用的记忆条数 */
   budget: number;
+  /** 资料关联程度 0-100 */
+  materialAffinity: number;
 }
 
 export async function classifyWithLlm(
@@ -22,7 +24,14 @@ export async function classifyWithLlm(
     { role: 'system', content: SYSTEM_PROMPT },
     {
       role: 'user',
-      content: buildMemoryPrompt(query, memory.profile, memory.candidates, memory.materials, memory.budget),
+      content: buildMemoryPrompt(
+        query,
+        memory.profile,
+        memory.candidates,
+        memory.materials,
+        memory.budget,
+        memory.materialAffinity,
+      ),
     },
   ]);
   return parseLlmIntent(content);

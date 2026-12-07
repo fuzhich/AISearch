@@ -29,6 +29,7 @@ import {
 } from '../../shared/history';
 import { readDroppedItem } from '../../ui/drag';
 import { AIAnswerCard } from '../../ui/AIAnswerCard';
+import { WebViewer } from '../../ui/WebViewer';
 import { ArticleCard } from '../../ui/ArticleCard';
 import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
@@ -69,6 +70,8 @@ export default function App() {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<ContentItem | null>(null);
+  const centerScrollRef = useRef(0);
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
   const turnRefs = useRef(new Map<number, HTMLDivElement>());
@@ -366,6 +369,28 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    if (!viewing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeViewer();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewing]);
+
+  function openViewer(item: ContentItem) {
+    centerScrollRef.current = centerRef.current?.scrollTop ?? 0;
+    setViewing(item);
+  }
+
+  function closeViewer() {
+    setViewing(null);
+    window.setTimeout(() => {
+      if (centerRef.current) centerRef.current.scrollTop = centerScrollRef.current;
+    }, 0);
+  }
+
   function focusTurn(id: number) {
     const element = turnRefs.current.get(id);
     if (!element) return;
@@ -377,6 +402,11 @@ export default function App() {
   function handleBubbleClick(event: MouseEvent<HTMLDivElement>, turnId: number) {
     const target = event.target as HTMLElement;
     if (target.closest('button, a, summary, input')) return;
+    if (viewing) {
+      closeViewer();
+      window.setTimeout(() => focusTurn(turnId), 80);
+      return;
+    }
     focusTurn(turnId);
   }
 
@@ -529,8 +559,11 @@ export default function App() {
             </div>
           </div>
 
-          <section className="center-results" ref={centerRef}>
-            {turns.length === 0 && (
+          <section className={`center-results ${viewing ? 'viewing' : ''}`} ref={centerRef}>
+            {viewing ? (
+              <WebViewer item={viewing} onBack={closeViewer} />
+            ) : null}
+            {!viewing && turns.length === 0 && (
               <div className="welcome">
                 <h1>有什么想知道的？</h1>
                 <p>
@@ -540,7 +573,7 @@ export default function App() {
               </div>
             )}
 
-            {turns.map((turn) => (
+            {!viewing && turns.map((turn) => (
               <div
                 key={turn.id}
                 className="center-block"
@@ -582,6 +615,7 @@ export default function App() {
                             items={turn.items}
                             intent={turn.intent?.intent ?? 'article'}
                             turnId={turn.id}
+                            onOpen={openViewer}
                           />
                         )}
 
@@ -606,17 +640,19 @@ export default function App() {
           </section>
         </div>
 
-        <form className="composer-bar" onSubmit={submit}>
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            placeholder="问点什么，或搜索任何内容…"
-          />
-          <button type="submit" className="primary">
-            发送
-          </button>
-        </form>
+        {!viewing && (
+          <form className="composer-bar" onSubmit={submit}>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="问点什么，或搜索任何内容…"
+            />
+            <button type="submit" className="primary">
+              发送
+            </button>
+          </form>
+        )}
       </div>
 
       {toast && <div className="chat-toast">{toast}</div>}
@@ -731,7 +767,17 @@ function MaterialMessage({
   );
 }
 
-function ResultSections({ items, intent, turnId }: { items: ContentItem[]; intent: Intent; turnId: number }) {
+function ResultSections({
+  items,
+  intent,
+  turnId,
+  onOpen,
+}: {
+  items: ContentItem[];
+  intent: Intent;
+  turnId: number;
+  onOpen: (item: ContentItem) => void;
+}) {
   const sections = buildSections(intent, items);
   return (
     <>
@@ -750,7 +796,7 @@ function ResultSections({ items, intent, turnId }: { items: ContentItem[]; inten
                   : 'list'
             }
           >
-            {section.items.map((item) => renderCard(item, turnId))}
+            {section.items.map((item) => renderCard(item, turnId, onOpen))}
           </div>
         </section>
       ))}
@@ -767,17 +813,17 @@ function formatHistoryTime(timestamp: number): string {
   return `${month}/${day} ${hours}:${minutes}`;
 }
 
-function renderCard(item: ContentItem, turnId: number) {
+function renderCard(item: ContentItem, turnId: number, onOpen: (item: ContentItem) => void) {
   const anchorId = `result-${turnId}-${item.id}`;
   switch (item.intent) {
     case 'article':
-      return <ArticleCard key={item.id} id={anchorId} item={item} />;
+      return <ArticleCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'image':
-      return <ImageCard key={item.id} id={anchorId} item={item} />;
+      return <ImageCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'video':
-      return <VideoCard key={item.id} id={anchorId} item={item} />;
+      return <VideoCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'site':
     case 'download':
-      return <LinkCard key={item.id} id={anchorId} item={item} />;
+      return <LinkCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
   }
 }

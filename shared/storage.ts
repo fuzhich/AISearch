@@ -10,6 +10,8 @@ export interface Settings {
   contextWindow: number;
   /** Pexels 免费 API Key（可选，视频兜底源） */
   pexelsApiKey: string;
+  /** 资料关联程度 0-100：越高越容易引用资料（0 关闭引用，最多引用 3 条） */
+  materialAffinity: number;
 }
 
 export interface ProviderPreset {
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS: Settings = {
   memoryEnabled: true,
   contextWindow: 5,
   pexelsApiKey: '',
+  materialAffinity: 50,
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -1,8 +1,16 @@
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type MouseEvent } from 'react';
 import type { VideoItem } from '../core/types';
 import { onItemDragStart } from './drag';
 
-export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
+export function VideoCard({
+  item,
+  id,
+  onOpen,
+}: {
+  item: VideoItem;
+  id?: string;
+  onOpen?: () => void;
+}) {
   const [playing, setPlaying] = useState(false);
 
   return (
@@ -11,7 +19,12 @@ export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
       className="card video-card"
       draggable
       onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
-      title="拖动卡片到右侧资料盒可收藏"
+      onClick={(event: MouseEvent<HTMLElement>) => {
+        if (!onOpen) return;
+        event.preventDefault();
+        onOpen();
+      }}
+      title="点击在中间栏打开，拖动可收藏到资料库"
     >
       <div className="video-frame">
         {playing && item.videoUrl ? (
@@ -26,9 +39,12 @@ export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
           <button
             type="button"
             className="video-cover"
-            onClick={() => (item.videoUrl || item.embedUrl) && setPlaying(true)}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (item.videoUrl || item.embedUrl) setPlaying(true);
+            }}
             disabled={!item.videoUrl && !item.embedUrl}
-            aria-label={item.videoUrl || item.embedUrl ? '播放视频' : '该视频不支持页内播放'}
+            aria-label={item.videoUrl || item.embedUrl ? '页内播放（点击卡片其他区域则打开网页）' : '该视频不支持页内播放'}
           >
             {item.coverUrl ? (
               <img

@@ -12,6 +12,7 @@ import {
   touchMemories,
 } from '../shared/memory';
 import { INTENT_LABELS } from '../core/types';
+import { maxMaterialsForAffinity } from '../core/intent/prompt';
 import { selectContextRecords } from '../core/intent/context';
 import { classifyQuery } from '../core/intent/classifier';
 import { summarizeMemory } from '../core/memory/summarize';
@@ -144,7 +145,19 @@ async function handleClassify(query: string, sessionId?: string) {
     candidates,
     materials,
     budget: settings.contextWindow,
+    materialAffinity: settings.materialAffinity ?? 50,
   });
+
+  const materialCap = maxMaterialsForAffinity(settings.materialAffinity ?? 50);
+  if (materialCap === 0) {
+    result.usedMaterialIds = undefined;
+  } else if (result.usedMaterialIds && result.usedMaterialIds.length > 0) {
+    const selectedMaterialIds = result.usedMaterialIds
+      .filter((id) => id >= 1 && id <= sessionMaterials.length)
+      .slice(0, materialCap);
+    result.usedMaterialIds =
+      selectedMaterialIds.length > 0 ? selectedMaterialIds : undefined;
+  }
 
   if (settings.memoryEnabled && result.usedMemoryIds && result.usedMemoryIds.length > 0) {
     const selected = result.usedMemoryIds

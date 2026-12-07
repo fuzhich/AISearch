@@ -37,12 +37,28 @@ function formatMemoryTime(timestamp: number): string {
   return `${month}/${day} ${hours}:${minutes}`;
 }
 
+export function maxMaterialsForAffinity(affinity: number): number {
+  if (affinity <= 0) return 0;
+  if (affinity <= 33) return 1;
+  if (affinity <= 66) return 2;
+  return 3;
+}
+
+export function materialPolicyText(affinity: number): string {
+  const cap = maxMaterialsForAffinity(affinity);
+  if (cap === 0) return '本轮禁用资料引用：usedMaterialIds 必须为空数组。';
+  if (cap === 1) return '资料引用从严：仅当用户明确指代资料或问题与资料直接相关时才选择，最多 1 条。';
+  if (cap === 2) return '资料引用适中：相关问题可选择相关资料，最多 2 条。';
+  return '资料引用较宽松：只要与问题相关就可选择，最多 3 条。';
+}
+
 export function buildMemoryPrompt(
   query: string,
   profile: string,
   candidates: SearchRecord[],
   materialTitles: string[] = [],
   memoryBudget = 5,
+  materialAffinity = 50,
 ): string {
   const profileText = profile.trim() || '（暂无）';
 
@@ -63,5 +79,5 @@ export function buildMemoryPrompt(
     ? materialTitles.map((title, index) => `${index + 1}. ${title}`).join('\n')
     : '（暂无）';
 
-  return `【用户关注摘要】\n${profileText}\n\n【用户收藏的资料（本次会话，共 ${materialTitles.length} 条）】\n${materialLines}\n\n【候选搜索记忆（旧→新，共 ${candidates.length} 条；本次最多选用 ${memoryBudget} 条）】\n${memoryLines}\n\n【当前查询】\n${query}`;
+  return `【用户关注摘要】\n${profileText}\n\n【用户收藏的资料（本次会话，共 ${materialTitles.length} 条）】\n${materialLines}\n\n【资料引用策略】\n${materialPolicyText(materialAffinity)}\n\n【候选搜索记忆（旧→新，共 ${candidates.length} 条；本次最多选用 ${memoryBudget} 条）】\n${memoryLines}\n\n【当前查询】\n${query}`;
 }
