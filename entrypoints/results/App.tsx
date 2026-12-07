@@ -596,7 +596,7 @@ export default function App() {
                 {turn.status === 'loading' && (
                   <div className="ai-thinking">
                     <span className="spinner" />
-                    正在搜索并组织回答…
+                    正在检索并组织回答…
                   </div>
                 )}
 

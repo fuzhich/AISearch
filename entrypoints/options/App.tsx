@@ -251,6 +251,46 @@ export default function App() {
               B站视频搜索已改用 WBI 签名接口，无需配置。Pexels 作为视频兜底源：在 pexels.com/api
               免费注册即可获取 Key，填入后 B 站失败时仍能出视频结果（库存素材视频、英文内容库）。
             </p>
+
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={settings.multiSearchEnabled}
+                onChange={(event) =>
+                  setSettings({ ...settings, multiSearchEnabled: event.target.checked })
+                }
+              />
+              启用多轮检索（AI 规划子查询，覆盖不足才追加一轮）
+            </label>
+
+            <label>
+              最多检索轮数
+              <select
+                value={String(settings.searchMaxRounds)}
+                onChange={(event) =>
+                  setSettings({ ...settings, searchMaxRounds: Number(event.target.value) || 1 })
+                }
+              >
+                <option value="1">1 轮（单次检索）</option>
+                <option value="2">2 轮</option>
+                <option value="3">3 轮</option>
+              </select>
+            </label>
+
+            <label>
+              每轮最多保留条数
+              <select
+                value={String(settings.searchMaxPerRound)}
+                onChange={(event) =>
+                  setSettings({ ...settings, searchMaxPerRound: Number(event.target.value) || 10 })
+                }
+              >
+                <option value="5">5 条</option>
+                <option value="10">10 条</option>
+                <option value="15">15 条</option>
+              </select>
+            </label>
+
             <label>
               Pexels API Key（可选）
               <input

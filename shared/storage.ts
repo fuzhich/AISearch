@@ -12,6 +12,12 @@ export interface Settings {
   pexelsApiKey: string;
   /** 资料关联程度 0-100：越高越容易引用资料（0 关闭引用，最多引用 3 条） */
   materialAffinity: number;
+  /** 是否启用多轮检索（AI 规划子查询） */
+  multiSearchEnabled: boolean;
+  /** 多轮检索的最大轮数（1-3） */
+  searchMaxRounds: number;
+  /** 每轮最多保留条数（3-15） */
+  searchMaxPerRound: number;
 }
 
 export interface ProviderPreset {
@@ -58,6 +64,9 @@ export const DEFAULT_SETTINGS: Settings = {
   contextWindow: 5,
   pexelsApiKey: '',
   materialAffinity: 50,
+  multiSearchEnabled: true,
+  searchMaxRounds: 3,
+  searchMaxPerRound: 10,
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -11,8 +11,10 @@ import {
   saveProfileUpdatedAt,
   touchMemories,
 } from '../shared/memory';
-import { INTENT_LABELS } from '../core/types';
+import { INTENT_LABELS, type ContentItem, type SearchResult } from '../core/types';
 import { maxMaterialsForAffinity } from '../core/intent/prompt';
+import { mergeItems } from '../core/search/merge';
+import { planSearches, type SearchPlan } from '../core/search/plan';
 import { selectContextRecords } from '../core/intent/context';
 import { classifyQuery } from '../core/intent/classifier';
 import { summarizeMemory } from '../core/memory/summarize';
@@ -40,8 +42,7 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
       return { ok: true, data: await handleClassify(message.query, message.sessionId) };
     }
     case 'search': {
-      const data = await searchByIntent(message.effectiveQuery, message.intent);
-      return { ok: true, data };
+      return { ok: true, data: await handleSearch(message) };
     }
     case 'answer': {
       const settings = await getSettings();
@@ -128,6 +129,58 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
     default:
       return { ok: false, error: `未知消息类型: ${JSON.stringify(message)}` };
   }
+}
+
+async function handleSearch(message: Extract<ExtensionMessage, { type: 'search' }>) {
+  const settings = await getSettings();
+  const llmReady =
+    settings.provider !== 'off' && settings.apiKey && settings.baseUrl && settings.model;
+  const maxRounds = Math.max(1, Math.min(3, settings.searchMaxRounds || 1));
+  const maxPerRound = Math.max(3, Math.min(15, settings.searchMaxPerRound || 10));
+
+  let plan: SearchPlan = { searches: [{ query: message.effectiveQuery, limit: maxPerRound }] };
+  if (settings.multiSearchEnabled && llmReady) {
+    plan = await planSearches(
+      settings,
+      message.query,
+      INTENT_LABELS[message.intent],
+      maxRounds,
+      maxPerRound,
+    );
+  }
+  console.info(
+    '[AISearch] 检索计划:',
+    plan.searches.map((step) => `${step.query}(${step.limit})`).join(' | '),
+    plan.fallbackQuery ? `| fallback: ${plan.fallbackQuery}` : '',
+  );
+
+  const errors: SearchResult['errors'] = [];
+  const groups: ContentItem[][] = [];
+  const executed = new Set<string>();
+  let rounds = 0;
+
+  async function runRound(query: string, limit: number) {
+    if (executed.has(query) || rounds >= maxRounds) return;
+    executed.add(query);
+    rounds += 1;
+    const result = await searchByIntent(query, message.intent);
+    errors.push(...result.errors);
+    groups.push(result.items.slice(0, limit));
+  }
+
+  for (const step of plan.searches) {
+    if (rounds >= maxRounds) break;
+    await runRound(step.query, step.limit);
+  }
+
+  if (rounds < maxRounds && plan.fallbackQuery && mergeItems(groups, 100).length < 6) {
+    await runRound(plan.fallbackQuery, maxPerRound);
+  }
+
+  return {
+    items: mergeItems(groups, Math.min(40, maxRounds * maxPerRound)),
+    errors,
+  };
 }
 
 async function handleClassify(query: string, sessionId?: string) {
