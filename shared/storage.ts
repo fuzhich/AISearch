@@ -7,13 +7,40 @@ export interface Settings {
   model: string;
 }
 
-export const PROVIDER_PRESETS = [
-  { id: 'off', label: '不使用 LLM（仅规则识别）', baseUrl: '', model: '' },
-  { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
-  { id: 'zhipu', label: '智谱 GLM', baseUrl: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash' },
-  { id: 'dashscope', label: '阿里百炼（通义千问）', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-turbo' },
-  { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
-] as const;
+export interface ProviderPreset {
+  id: string;
+  label: string;
+  baseUrl: string;
+  models: string[];
+}
+
+export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
+  { id: 'off', label: '不使用 LLM（仅规则识别）', baseUrl: '', models: [] },
+  {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com/v1',
+    models: ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-pro'],
+  },
+  {
+    id: 'zhipu',
+    label: '智谱 GLM',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    models: ['glm-4.7-flash', 'glm-4.7', 'glm-4-flash', 'glm-4.6'],
+  },
+  {
+    id: 'dashscope',
+    label: '阿里百炼（千问）',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    models: ['qwen-flash', 'qwen3.7-flash', 'qwen-plus', 'qwen3.8-max'],
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    baseUrl: 'https://api.openai.com/v1',
+    models: ['gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-4.1-mini', 'gpt-5.4'],
+  },
+];
 
 export const DEFAULT_SETTINGS: Settings = {
   provider: 'off',

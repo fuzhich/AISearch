@@ -18,7 +18,7 @@ export async function classifyWithLlm(query: string, settings: Settings): Promis
     body: JSON.stringify({
       model: settings.model,
       temperature: 0,
-      max_tokens: 200,
+      max_tokens: 1024,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: buildUserPrompt(query) },

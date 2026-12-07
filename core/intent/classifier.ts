@@ -4,7 +4,7 @@ import { classifyByRules } from './rules';
 import { classifyWithLlm } from './llm';
 
 export async function classifyQuery(query: string, settings: Settings): Promise<IntentResult> {
-  if (settings.apiKey && settings.baseUrl && settings.model) {
+  if (settings.provider !== 'off' && settings.apiKey && settings.baseUrl && settings.model) {
     try {
       return await classifyWithLlm(query, settings);
     } catch (error) {

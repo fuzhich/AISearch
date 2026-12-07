@@ -10,7 +10,7 @@ export default function App() {
   useEffect(() => {
     inputRef.current?.focus();
     void getSettings().then((settings) => {
-      setLlmReady(Boolean(settings.apiKey && settings.baseUrl && settings.model));
+      setLlmReady(Boolean(settings.provider !== 'off' && settings.apiKey && settings.baseUrl && settings.model));
     });
   }, []);
 

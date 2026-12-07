@@ -7,22 +7,48 @@ import {
   type Settings,
 } from '../../shared/storage';
 
+const CUSTOM_MODEL = '__custom__';
+
 export default function App() {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [customModel, setCustomModel] = useState(false);
 
   useEffect(() => {
     void getSettings().then((stored) => {
       setSettings(stored);
+      const current = PROVIDER_PRESETS.find((preset) => preset.id === stored.provider);
+      setCustomModel(Boolean(current && stored.model !== '' && !current.models.includes(stored.model)));
       setLoaded(true);
     });
   }, []);
 
-  function applyPreset(providerId: string) {
-    const preset = PROVIDER_PRESETS.find((item) => item.id === providerId);
-    if (!preset) return;
-    setSettings((prev) => ({ ...prev, provider: providerId, baseUrl: preset.baseUrl, model: preset.model }));
+  const preset = PROVIDER_PRESETS.find((item) => item.id === settings.provider);
+  const usesLlm = settings.provider !== 'off' && Boolean(preset);
+  const modelIsCustom = usesLlm && (customModel || !preset?.models.includes(settings.model));
+  const modelSelectValue = !usesLlm ? '' : modelIsCustom ? CUSTOM_MODEL : settings.model;
+
+  function applyProvider(providerId: string) {
+    const next = PROVIDER_PRESETS.find((item) => item.id === providerId);
+    if (!next) return;
+    setCustomModel(false);
+    setSettings((prev) => ({
+      ...prev,
+      provider: providerId,
+      baseUrl: next.baseUrl,
+      model: next.models[0] ?? '',
+    }));
+  }
+
+  function applyModel(value: string) {
+    if (value === CUSTOM_MODEL) {
+      setCustomModel(true);
+      setSettings((prev) => ({ ...prev, model: '' }));
+      return;
+    }
+    setCustomModel(false);
+    setSettings((prev) => ({ ...prev, model: value }));
   }
 
   async function save() {
@@ -40,48 +66,67 @@ export default function App() {
       <section>
         <h2>意图识别 LLM（可选）</h2>
         <p className="hint">
-          不启用时使用规则识别。API Key 仅保存在本机浏览器 storage 中；扩展权限只声明了下列预设服务商的域名。
+          选择服务商后，Base URL 与模型自动带出，只需填入对应厂商的 API Key。Key 仅保存在本机浏览器
+          storage 中，不会上传到其他地方。
         </p>
 
         <label>
           服务商
-          <select value={settings.provider} onChange={(event) => applyPreset(event.target.value)}>
-            {PROVIDER_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
+          <select value={settings.provider} onChange={(event) => applyProvider(event.target.value)}>
+            {PROVIDER_PRESETS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
               </option>
             ))}
           </select>
         </label>
 
-        <label>
-          API Base URL
-          <input
-            value={settings.baseUrl}
-            onChange={(event) => setSettings({ ...settings, baseUrl: event.target.value })}
-            placeholder="https://api.deepseek.com/v1"
-          />
-        </label>
+        {usesLlm && (
+          <>
+            <label>
+              Base URL（随服务商自动填充）
+              <input className="readonly" value={settings.baseUrl} readOnly />
+            </label>
 
-        <label>
-          模型
-          <input
-            value={settings.model}
-            onChange={(event) => setSettings({ ...settings, model: event.target.value })}
-            placeholder="deepseek-chat"
-          />
-        </label>
+            <label>
+              模型
+              <select value={modelSelectValue} onChange={(event) => applyModel(event.target.value)}>
+                {(preset?.models ?? []).map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+                <option value={CUSTOM_MODEL}>自定义模型…</option>
+              </select>
+            </label>
 
-        <label>
-          API Key
-          <input
-            type="password"
-            value={settings.apiKey}
-            onChange={(event) => setSettings({ ...settings, apiKey: event.target.value })}
-            placeholder="sk-…"
-            autoComplete="off"
-          />
-        </label>
+            {modelIsCustom && (
+              <label>
+                自定义模型名称
+                <input
+                  value={settings.model}
+                  onChange={(event) => setSettings({ ...settings, model: event.target.value })}
+                  placeholder="输入模型 ID"
+                />
+              </label>
+            )}
+
+            <label>
+              API Key
+              <input
+                type="password"
+                value={settings.apiKey}
+                onChange={(event) => setSettings({ ...settings, apiKey: event.target.value })}
+                placeholder="粘贴对应厂商的 API Key"
+                autoComplete="off"
+              />
+            </label>
+
+            <p className="hint">切换服务商后请确认 API Key 是该厂商的（不同厂商 Key 不通用）。</p>
+          </>
+        )}
+
+        {!usesLlm && <p className="hint">当前为规则识别模式，无需 API Key。</p>}
 
         <div className="actions">
           <button type="button" className="primary" onClick={() => void save()}>
@@ -94,7 +139,9 @@ export default function App() {
       <section>
         <h2>关于</h2>
         <p className="hint">AISearch v0.1.0 · Phase 1 原型。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩。</p>
-        <p className="hint">不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。</p>
+        <p className="hint">
+          不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。
+        </p>
       </section>
     </main>
   );
