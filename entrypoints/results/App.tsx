@@ -148,11 +148,17 @@ export default function App() {
     });
     if (isDemo) return;
 
+    const answerHistory = turns
+      .filter((turn) => turn.answer)
+      .slice(-3)
+      .map((turn) => ({ query: turn.query, answer: turn.answer!.answer }));
+
     const answerResponse = await sendMessage<AnswerResult>({
       type: 'answer',
       query,
       intent: intent.intent,
       items: searchResponse.data.items,
+      history: answerHistory,
     });
     if (answerResponse.ok) {
       updateTurn(id, { answer: answerResponse.data, answerLoading: false });

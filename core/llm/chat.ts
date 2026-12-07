@@ -5,8 +5,14 @@ export interface ChatMessage {
   content: string;
 }
 
+interface ChatCompletionUsage {
+  prompt_cache_hit_tokens?: number;
+  prompt_cache_miss_tokens?: number;
+}
+
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string } }[];
+  usage?: ChatCompletionUsage;
 }
 
 export async function chatCompletion(
@@ -33,6 +39,12 @@ export async function chatCompletion(
   if (!response.ok) throw new Error(`LLM 请求失败: HTTP ${response.status}`);
 
   const data = (await response.json()) as ChatCompletionResponse;
+  const usage = data.usage;
+  if (usage && typeof usage.prompt_cache_hit_tokens === 'number') {
+    console.info(
+      `[AISearch] LLM 前缀缓存命中 ${usage.prompt_cache_hit_tokens} tokens，未命中 ${usage.prompt_cache_miss_tokens ?? 0} tokens`,
+    );
+  }
   const content = data.choices?.[0]?.message?.content;
   if (typeof content !== 'string' || !content.trim()) throw new Error('LLM 响应缺少内容');
   return content;

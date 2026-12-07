@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildAnswerPrompt, buildSources, parseAnswerText } from '../core/answer/generate';
+import {
+  buildAnswerPrompt,
+  buildMaterialsMessage,
+  buildSources,
+  parseAnswerText,
+} from '../core/answer/generate';
 import type { ContentItem } from '../core/types';
 
 const items: ContentItem[] = [
@@ -63,6 +68,24 @@ describe('buildAnswerPrompt', () => {
   it('注入用户关注摘要', () => {
     const prompt = buildAnswerPrompt('黑洞是什么', buildSources(items), '- 关注天文');
     expect(prompt).toContain('- 关注天文');
+  });
+});
+
+describe('buildMaterialsMessage', () => {
+  it('包含资料编号、标题、来源与摘要', () => {
+    const message = buildMaterialsMessage([
+      {
+        title: '黑洞_百科',
+        source: 'Bing',
+        url: 'https://example.com/1',
+        excerpt: '黑洞是时空曲率极大的天体',
+      },
+      { title: '黑洞的形成', source: 'Bing', url: 'https://example.com/2' },
+    ]);
+    expect(message).toContain('资料1：黑洞_百科');
+    expect(message).toContain('来源：Bing');
+    expect(message).toContain('摘要：黑洞是时空曲率极大的天体');
+    expect(message).toContain('资料2：黑洞的形成');
   });
 });
 

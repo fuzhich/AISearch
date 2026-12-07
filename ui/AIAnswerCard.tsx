@@ -66,7 +66,10 @@ export function AIAnswerCard({ loading, result, guessQuery, onFollowUp, onCite }
     <section className="ai-answer">
       <div className="ai-answer-head">
         <span className="ai-spark">✨</span> AI 回答
-        <span className="ai-sources-badge">基于 {result.sources.length} 个来源</span>
+        <span className="ai-sources-badge">
+          基于 {result.sources.length} 个来源
+          {result.materialsUsed > 0 ? ` + ${result.materialsUsed} 条资料` : ''}
+        </span>
         {!done && <span className="ai-typing">生成中…</span>}
       </div>
 

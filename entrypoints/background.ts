@@ -43,7 +43,19 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
         return { ok: false, error: 'LLM 未启用' };
       }
       const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
-      const data = await answerQuestion(settings, message.query, message.items, profile);
+      const materials = settings.memoryEnabled
+        ? (await getMaterials()).slice(0, 6).map((stored) => ({
+            title: stored.item.title,
+            source: stored.item.source,
+            url: stored.item.url,
+            excerpt: stored.item.intent === 'article' ? stored.item.excerpt : undefined,
+          }))
+        : [];
+      const data = await answerQuestion(settings, message.query, message.items, {
+        profile,
+        materials,
+        history: message.history ?? [],
+      });
       return { ok: true, data };
     }
     case 'summarize-memory': {

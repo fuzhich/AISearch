@@ -4,7 +4,13 @@ import type { ContentItem, Intent, IntentResult, SearchResult } from '../core/ty
 export type ExtensionMessage =
   | { type: 'classify'; query: string }
   | { type: 'search'; query: string; effectiveQuery: string; intent: Intent }
-  | { type: 'answer'; query: string; intent: Intent; items: ContentItem[] }
+  | {
+      type: 'answer';
+      query: string;
+      intent: Intent;
+      items: ContentItem[];
+      history?: { query: string; answer: string }[];
+    }
   | { type: 'summarize-memory' };
 
 export type MessageResponse<T> = { ok: true; data: T } | { ok: false; error: string };
