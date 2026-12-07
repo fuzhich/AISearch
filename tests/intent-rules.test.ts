@@ -35,4 +35,11 @@ describe('classifyByRules', () => {
     expect(classifyByRules('黑洞').answerable).toBe(false);
     expect(classifyByRules('猫咪视频').answerable).toBe(false);
   });
+
+  it('寒暄类不需要联网搜索', () => {
+    expect(classifyByRules('你好').needsSearch).toBe(false);
+    expect(classifyByRules('谢谢').needsSearch).toBe(false);
+    expect(classifyByRules('黑洞是什么').needsSearch).toBe(true);
+    expect(classifyByRules('猫咪视频').needsSearch).toBe(true);
+  });
 });

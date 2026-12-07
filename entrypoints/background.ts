@@ -147,7 +147,7 @@ async function handleClassify(query: string) {
   }
 
   let memoryRecorded = false;
-  if (settings.memoryEnabled && !/^demo$/i.test(query.trim())) {
+  if (settings.memoryEnabled && result.needsSearch !== false && !/^demo$/i.test(query.trim())) {
     const created = await addMemory({
       query,
       effectiveQuery: result.rewrittenQuery?.trim() || query,

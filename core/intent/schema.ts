@@ -19,6 +19,7 @@ const rawIntentSchema = z.object({
   usedContext: z.boolean().optional(),
   usedMemoryIds: z.array(z.number()).optional(),
   answerable: z.boolean().optional(),
+  needsSearch: z.boolean().optional(),
 });
 
 export function normalizeIntent(value: string): Intent | null {
@@ -53,5 +54,6 @@ export function parseLlmIntent(rawText: string): IntentResult {
     usedContext: parsed.usedContext ?? false,
     usedMemoryIds: usedMemoryIds.length > 0 ? usedMemoryIds : undefined,
     answerable: parsed.answerable ?? false,
+    needsSearch: parsed.needsSearch ?? true,
   };
 }

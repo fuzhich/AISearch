@@ -22,9 +22,10 @@ export const SYSTEM_PROMPT = `你是搜索意图分类器，同时负责上下�
 3. 使用了记忆时，把 rewrittenQuery 改写为不依赖上下文、可直接检索的独立查询；未使用记忆时，rewrittenQuery 原样返回当前查询。
 4. usedContext 与是否使用记忆保持一致。
 5. 判断当前查询是否属于"可直接作答的问答型"（定义、原理、原因、方法、对比、事实查询等），是则 answerable 为 true；如果用户在找内容本身（想看视频/图片、访问网站、下载资源），则为 false。
+6. 判断是否需要联网搜索：寒暄闲聊（"你好""你是谁"）、能力询问、依赖对话上文或用户资料即可回答的追问、纯创作请求（"帮我写一句话"）→ needsSearch 为 false；需要外部信息的事实/知识/资讯类查询 → needsSearch 为 true。
 
 只输出一个 JSON 对象，不要输出任何其他内容。格式：
-{"intent":"article|image|video|site|download","confidence":0到1之间的小数,"rewrittenQuery":"改写后的查询","usedContext":true或false,"usedMemoryIds":[1,2],"answerable":true或false,"reason":"一句话理由"}`;
+{"intent":"article|image|video|site|download","confidence":0到1之间的小数,"rewrittenQuery":"改写后的查询","usedContext":true或false,"usedMemoryIds":[1,2],"answerable":true或false,"needsSearch":true或false,"reason":"一句话理由"}`;
 
 function formatMemoryTime(timestamp: number): string {
   const date = new Date(timestamp);

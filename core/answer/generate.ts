@@ -88,7 +88,7 @@ export function buildAnswerPrompt(query: string, sources: AnswerSource[], profil
   const profileText = profile.trim()
     ? `用户长期关注（仅用于理解语境，不要编造无关内容）：\n${profile.trim()}\n\n`
     : '';
-  return `${profileText}用户问题：${query}\n\n本次搜索结果：\n${sourceText || '（无搜索结果，请基于资料库或对话历史回答；信息不足时如实说明）'}`;
+  return `${profileText}用户问题：${query}\n\n本次搜索结果：\n${sourceText || '（本次没有进行网络搜索。请基于用户资料、对话历史与常识简洁回答；不要编造具体数据或来源编号）'}`;
 }
 
 export function parseAnswerText(raw: string): { answer: string; followUps: string[] } {
@@ -109,7 +109,6 @@ export async function answerQuestion(
   const materials = (options.materials ?? []).slice(0, 6);
   const history = (options.history ?? []).slice(-MAX_HISTORY_TURNS);
   const sources = buildSources(items);
-  if (sources.length === 0 && materials.length === 0) throw new Error('没有可用于回答的来源');
 
   const messages: ChatMessage[] = [{ role: 'system', content: ANSWER_SYSTEM_PROMPT }];
 

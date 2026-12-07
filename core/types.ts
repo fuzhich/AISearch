@@ -27,6 +27,8 @@ export interface IntentResult {
   memoryRecorded?: boolean;
   /** 是否为可直接作答的问答型查询（由分类器判断） */
   answerable?: boolean;
+  /** 是否需要联网搜索（闲聊、依赖上文/资料的追问、创作类请求可跳过） */
+  needsSearch?: boolean;
 }
 
 interface BaseItem {

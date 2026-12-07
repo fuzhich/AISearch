@@ -37,6 +37,7 @@ interface Turn {
   intent?: IntentResult;
   items?: ContentItem[];
   searchErrors?: SearchResult['errors'];
+  searched?: boolean;
   answer?: AnswerResult;
   answerLoading: boolean;
 }
@@ -133,29 +134,39 @@ export default function App() {
     const effectiveQuery = intent.rewrittenQuery?.trim() || query;
     updateTurn(id, { intent, effectiveQuery });
 
-    const searchResponse = await sendMessage<SearchResult>({
-      type: 'search',
-      query,
-      effectiveQuery,
-      intent: intent.intent,
-    });
-    if (!searchResponse.ok) {
-      updateTurn(id, { status: 'error', error: searchResponse.error });
-      return;
+    const needsSearch = intent.needsSearch !== false;
+    let items: ContentItem[] = [];
+    let searchErrors: SearchResult['errors'] = [];
+    if (needsSearch) {
+      const searchResponse = await sendMessage<SearchResult>({
+        type: 'search',
+        query,
+        effectiveQuery,
+        intent: intent.intent,
+      });
+      if (!searchResponse.ok) {
+        updateTurn(id, { status: 'error', error: searchResponse.error });
+        return;
+      }
+      items = searchResponse.data.items;
+      searchErrors = searchResponse.data.errors;
     }
 
     const isDemo = query.toLowerCase() === 'demo';
     updateTurn(id, {
       status: 'done',
-      items: searchResponse.data.items,
-      searchErrors: searchResponse.data.errors,
+      items,
+      searchErrors,
+      searched: needsSearch,
       answerLoading: !isDemo,
     });
     if (isDemo) return;
 
-    void sendMessage({ type: 'reflect-memory', query, intent: intent.intent }).catch(() => {
-      // 自动反思失败不打断主流程
-    });
+    if (needsSearch) {
+      void sendMessage({ type: 'reflect-memory', query, intent: intent.intent }).catch(() => {
+        // 自动反思失败不打断主流程
+      });
+    }
 
     const answerHistory = turns
       .filter((turn) => turn.answer)
@@ -166,7 +177,7 @@ export default function App() {
       type: 'answer',
       query,
       intent: intent.intent,
-      items: searchResponse.data.items,
+      items,
       history: answerHistory,
     });
     if (answerResponse.ok) {
@@ -371,25 +382,33 @@ export default function App() {
 
                 {turn.status === 'done' && (
                   <>
-                    {turn.items && turn.items.length > 0 && (
-                      <ResultSections
-                        items={turn.items}
-                        intent={turn.intent?.intent ?? 'article'}
-                        turnId={turn.id}
-                      />
+                    {turn.searched === false && (
+                      <div className="notice">AI 直接回答，本次未进行网络搜索</div>
                     )}
 
-                    {turn.items && turn.items.length === 0 && !turn.searchErrors?.length && (
-                      <div className="notice">没有找到结果，可以换个说法再试。</div>
-                    )}
+                    {turn.searched !== false && (
+                      <>
+                        {turn.items && turn.items.length > 0 && (
+                          <ResultSections
+                            items={turn.items}
+                            intent={turn.intent?.intent ?? 'article'}
+                            turnId={turn.id}
+                          />
+                        )}
 
-                    {turn.searchErrors && turn.searchErrors.length > 0 && (
-                      <div className="source-errors">
-                        部分来源请求失败：
-                        {turn.searchErrors
-                          .map((entry) => `${entry.backend}（${entry.message}）`)
-                          .join('；')}
-                      </div>
+                        {turn.items && turn.items.length === 0 && !turn.searchErrors?.length && (
+                          <div className="notice">没有找到结果，可以换个说法再试。</div>
+                        )}
+
+                        {turn.searchErrors && turn.searchErrors.length > 0 && (
+                          <div className="source-errors">
+                            部分来源请求失败：
+                            {turn.searchErrors
+                              .map((entry) => `${entry.backend}（${entry.message}）`)
+                              .join('；')}
+                          </div>
+                        )}
+                      </>
                     )}
                   </>
                 )}

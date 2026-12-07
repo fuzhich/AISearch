@@ -12,12 +12,18 @@ describe('parseLlmIntent', () => {
       rewrittenQuery: undefined,
       usedContext: false,
       answerable: false,
+      needsSearch: true,
     });
   });
 
   it('解析 answerable 标记', () => {
     expect(parseLlmIntent('{"intent":"article","answerable":true}').answerable).toBe(true);
     expect(parseLlmIntent('{"intent":"article"}').answerable).toBe(false);
+  });
+
+  it('解析 needsSearch 标记，缺省为 true', () => {
+    expect(parseLlmIntent('{"intent":"article","needsSearch":false}').needsSearch).toBe(false);
+    expect(parseLlmIntent('{"intent":"article"}').needsSearch).toBe(true);
   });
 
   it('解析上下文改写字段', () => {

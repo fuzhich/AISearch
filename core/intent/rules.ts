@@ -20,13 +20,15 @@ const PATTERNS: { intent: Intent; regex: RegExp }[] = [
 ];
 
 const QUESTION_PATTERN = /[?？]|是什么|为什么|怎么|如何|多少|哪些|哪种|区别|原理|定义|教程|介绍|解释|吗$/;
+const GREETING_PATTERN = /^(你好|您好|hi|hello|嗨|在吗|你是谁|谢谢|再见|早上好|晚上好)[!！。？?\s]*$/i;
 
 export function classifyByRules(query: string): IntentResult {
   const normalized = query.toLowerCase();
+  const needsSearch = !GREETING_PATTERN.test(query.trim());
 
   for (const pattern of PATTERNS) {
     if (pattern.regex.test(normalized)) {
-      return { intent: pattern.intent, confidence: 0.6, source: 'rule', answerable: false };
+      return { intent: pattern.intent, confidence: 0.6, source: 'rule', answerable: false, needsSearch };
     }
   }
 
@@ -36,5 +38,6 @@ export function classifyByRules(query: string): IntentResult {
     source: 'rule',
     reason: '未命中关键词，默认文章意图',
     answerable: QUESTION_PATTERN.test(normalized),
+    needsSearch,
   };
 }
