@@ -28,4 +28,11 @@ describe('classifyByRules', () => {
     expect(result.source).toBe('rule');
     expect(result.confidence).toBeLessThan(0.5);
   });
+
+  it('问答型查询标记 answerable', () => {
+    expect(classifyByRules('黑洞是什么').answerable).toBe(true);
+    expect(classifyByRules('如何学习粒子物理').answerable).toBe(true);
+    expect(classifyByRules('黑洞').answerable).toBe(false);
+    expect(classifyByRules('猫咪视频').answerable).toBe(false);
+  });
 });

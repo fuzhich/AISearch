@@ -11,7 +11,13 @@ describe('parseLlmIntent', () => {
       reason: '想看视频',
       rewrittenQuery: undefined,
       usedContext: false,
+      answerable: false,
     });
+  });
+
+  it('解析 answerable 标记', () => {
+    expect(parseLlmIntent('{"intent":"article","answerable":true}').answerable).toBe(true);
+    expect(parseLlmIntent('{"intent":"article"}').answerable).toBe(false);
   });
 
   it('解析上下文改写字段', () => {

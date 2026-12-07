@@ -11,6 +11,7 @@ import {
 import { selectContextRecords } from '../core/intent/context';
 import { classifyQuery } from '../core/intent/classifier';
 import { summarizeMemory } from '../core/memory/summarize';
+import { answerQuestion } from '../core/answer/generate';
 import { searchByIntent } from '../core/search/registry';
 
 export default defineBackground(() => {
@@ -34,6 +35,15 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
     }
     case 'search': {
       const data = await searchByIntent(message.effectiveQuery, message.intent);
+      return { ok: true, data };
+    }
+    case 'answer': {
+      const settings = await getSettings();
+      if (settings.provider === 'off' || !settings.apiKey || !settings.baseUrl || !settings.model) {
+        return { ok: false, error: 'LLM 未启用' };
+      }
+      const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
+      const data = await answerQuestion(settings, message.query, message.items, profile);
       return { ok: true, data };
     }
     case 'summarize-memory': {

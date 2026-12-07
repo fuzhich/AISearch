@@ -1,9 +1,9 @@
 import type { ImageItem } from '../core/types';
 import { onImageDragStart } from './drag';
 
-export function ImageCard({ item }: { item: ImageItem }) {
+export function ImageCard({ item, id }: { item: ImageItem; id?: string }) {
   return (
-    <a className="image-card" href={item.url} target="_blank" rel="noreferrer" title={item.title}>
+    <a id={id} className="image-card" href={item.url} target="_blank" rel="noreferrer" title={item.title}>
       <img
         src={item.thumbnailUrl ?? item.imageUrl}
         alt={item.title}

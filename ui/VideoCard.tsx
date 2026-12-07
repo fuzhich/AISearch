@@ -2,11 +2,11 @@ import { useState } from 'react';
 import type { VideoItem } from '../core/types';
 import { onImageDragStart } from './drag';
 
-export function VideoCard({ item }: { item: VideoItem }) {
+export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
   const [playing, setPlaying] = useState(false);
 
   return (
-    <article className="card video-card">
+    <article id={id} className="card video-card">
       <div className="video-frame">
         {playing && item.embedUrl ? (
           <iframe src={item.embedUrl} title={item.title} allowFullScreen allow="autoplay; fullscreen" />

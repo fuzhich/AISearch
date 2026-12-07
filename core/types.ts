@@ -25,6 +25,8 @@ export interface IntentResult {
   usedMemoryIds?: number[];
   /** 本次查询是否已写入记忆 */
   memoryRecorded?: boolean;
+  /** 是否为可直接作答的问答型查询（由分类器判断） */
+  answerable?: boolean;
 }
 
 interface BaseItem {

@@ -18,6 +18,7 @@ const rawIntentSchema = z.object({
   rewrittenQuery: z.string().optional(),
   usedContext: z.boolean().optional(),
   usedMemoryIds: z.array(z.number()).optional(),
+  answerable: z.boolean().optional(),
 });
 
 export function normalizeIntent(value: string): Intent | null {
@@ -51,5 +52,6 @@ export function parseLlmIntent(rawText: string): IntentResult {
     rewrittenQuery: rewrittenQuery || undefined,
     usedContext: parsed.usedContext ?? false,
     usedMemoryIds: usedMemoryIds.length > 0 ? usedMemoryIds : undefined,
+    answerable: parsed.answerable ?? false,
   };
 }

@@ -1,9 +1,9 @@
 import type { SiteItem, DownloadItem } from '../core/types';
 
-export function LinkCard({ item }: { item: SiteItem | DownloadItem }) {
+export function LinkCard({ item, id }: { item: SiteItem | DownloadItem; id?: string }) {
   const badge = item.intent === 'site' ? '直达' : '下载';
   return (
-    <article className="card link-card">
+    <article id={id} className="card link-card">
       <h3>
         <a href={item.url} target="_blank" rel="noreferrer">
           {item.title}

@@ -1,9 +1,10 @@
 import { browser } from 'wxt/browser';
-import type { Intent, IntentResult, SearchResult } from '../core/types';
+import type { ContentItem, Intent, IntentResult, SearchResult } from '../core/types';
 
 export type ExtensionMessage =
   | { type: 'classify'; query: string }
   | { type: 'search'; query: string; effectiveQuery: string; intent: Intent }
+  | { type: 'answer'; query: string; intent: Intent; items: ContentItem[] }
   | { type: 'summarize-memory' };
 
 export type MessageResponse<T> = { ok: true; data: T } | { ok: false; error: string };

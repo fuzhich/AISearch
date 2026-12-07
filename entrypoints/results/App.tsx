@@ -1,9 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { browser } from 'wxt/browser';
 import { INTENT_LABELS, type ContentItem, type IntentResult, type SearchResult } from '../../core/types';
+import type { AnswerResult } from '../../core/answer/generate';
 import { buildSections } from '../../core/render/sections';
 import { clearMemory } from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
+import { AIAnswerCard } from '../../ui/AIAnswerCard';
 import { MemoryChat } from '../../ui/MemoryChat';
 import { MemoryMuncher } from '../../ui/MemoryMuncher';
 import { ArticleCard } from '../../ui/ArticleCard';
@@ -31,6 +33,9 @@ export default function App() {
   const [showContext, setShowContext] = useState(false);
   const [panel, setPanel] = useState<Panel>(initialPanel);
   const [memoryVersion, setMemoryVersion] = useState(0);
+  const [answer, setAnswer] = useState<AnswerResult | null>(null);
+  const [answerLoading, setAnswerLoading] = useState(false);
+  const runId = useRef(0);
 
   useEffect(() => {
     if (!query) return;
@@ -39,13 +44,17 @@ export default function App() {
   }, [query]);
 
   async function run(q: string) {
+    const id = ++runId.current;
     setStage('classifying');
     setError('');
     setIntentResult(null);
     setSearchResult(null);
     setShowContext(false);
+    setAnswer(null);
+    setAnswerLoading(false);
 
     const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query: q });
+    if (id !== runId.current) return;
     if (!classifyResponse.ok) {
       setError(classifyResponse.error);
       setStage('error');
@@ -62,6 +71,7 @@ export default function App() {
       effectiveQuery,
       intent: intent.intent,
     });
+    if (id !== runId.current) return;
     if (!searchResponse.ok) {
       setError(searchResponse.error);
       setStage('error');
@@ -70,16 +80,33 @@ export default function App() {
     setSearchResult(searchResponse.data);
     setStage('done');
     setMemoryVersion((version) => version + 1);
+
+    if (intent.answerable && q.trim().toLowerCase() !== 'demo') {
+      setAnswerLoading(true);
+      const answerResponse = await sendMessage<AnswerResult>({
+        type: 'answer',
+        query: q,
+        intent: intent.intent,
+        items: searchResponse.data.items,
+      });
+      if (id !== runId.current) return;
+      setAnswerLoading(false);
+      if (answerResponse.ok) setAnswer(answerResponse.data);
+    }
   }
 
   function doSearch(rawQuery: string) {
     const trimmed = rawQuery.trim();
     if (!trimmed) return;
     setInput(trimmed);
-    setQuery(trimmed);
     const url = new URL(location.href);
     url.searchParams.set('q', trimmed);
     history.replaceState(null, '', url.toString());
+    if (trimmed === query) {
+      void run(trimmed);
+    } else {
+      setQuery(trimmed);
+    }
   }
 
   function submit(event: FormEvent) {
@@ -93,6 +120,18 @@ export default function App() {
     if (next) url.searchParams.set('panel', next);
     else url.searchParams.delete('panel');
     history.replaceState(null, '', url.toString());
+  }
+
+  function handleCite(index: number) {
+    const source = answer?.sources[index - 1];
+    if (!source || !searchResult) return;
+    const item = searchResult.items.find((entry) => entry.intent === 'article' && entry.url === source.url);
+    if (!item) return;
+    const element = document.getElementById(`result-${item.id}`);
+    if (!element) return;
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    element.classList.add('flash');
+    window.setTimeout(() => element.classList.remove('flash'), 1600);
   }
 
   const sections = intentResult && searchResult ? buildSections(intentResult.intent, searchResult.items) : [];
@@ -135,10 +174,19 @@ export default function App() {
             <div className="welcome">
               <h1>开始搜索</h1>
               <p>
-                输入任意内容：AISearch 会识别意图并统一渲染结果，每次搜索都会自动记入 AI
-                记忆。右上角可以打开记忆和设置。
+                输入任意内容：AISearch 会识别意图并统一渲染结果；问答型问题会在顶部直接给出 AI
+                回答。每次搜索都会自动记入 AI 记忆。
               </p>
             </div>
+          )}
+
+          {(answerLoading || answer) && (
+            <AIAnswerCard
+              loading={answerLoading}
+              result={answer}
+              onFollowUp={doSearch}
+              onCite={handleCite}
+            />
           )}
 
           {intentResult && (
@@ -280,15 +328,16 @@ export default function App() {
 }
 
 function renderCard(item: ContentItem) {
+  const anchorId = `result-${item.id}`;
   switch (item.intent) {
     case 'article':
-      return <ArticleCard key={item.id} item={item} />;
+      return <ArticleCard key={item.id} id={anchorId} item={item} />;
     case 'image':
-      return <ImageCard key={item.id} item={item} />;
+      return <ImageCard key={item.id} id={anchorId} item={item} />;
     case 'video':
-      return <VideoCard key={item.id} item={item} />;
+      return <VideoCard key={item.id} id={anchorId} item={item} />;
     case 'site':
     case 'download':
-      return <LinkCard key={item.id} item={item} />;
+      return <LinkCard key={item.id} id={anchorId} item={item} />;
   }
 }

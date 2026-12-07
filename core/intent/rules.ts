@@ -19,12 +19,22 @@ const PATTERNS: { intent: Intent; regex: RegExp }[] = [
   },
 ];
 
+const QUESTION_PATTERN = /[?？]|是什么|为什么|怎么|如何|多少|哪些|哪种|区别|原理|定义|教程|介绍|解释|吗$/;
+
 export function classifyByRules(query: string): IntentResult {
   const normalized = query.toLowerCase();
+
   for (const pattern of PATTERNS) {
     if (pattern.regex.test(normalized)) {
-      return { intent: pattern.intent, confidence: 0.6, source: 'rule' };
+      return { intent: pattern.intent, confidence: 0.6, source: 'rule', answerable: false };
     }
   }
-  return { intent: 'article', confidence: 0.3, source: 'rule', reason: '未命中关键词，默认文章意图' };
+
+  return {
+    intent: 'article',
+    confidence: 0.3,
+    source: 'rule',
+    reason: '未命中关键词，默认文章意图',
+    answerable: QUESTION_PATTERN.test(normalized),
+  };
 }
