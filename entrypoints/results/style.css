@@ -16,9 +16,9 @@ body {
 .results-col {
   flex: 1 1 auto;
   min-width: 0;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
 }
 
 .workspace.with-pane .results-col {
@@ -82,7 +82,7 @@ body {
 }
 
 .welcome {
-  padding: 70px 20px;
+  padding: 80px 20px 40px;
   text-align: center;
 }
 
@@ -104,6 +104,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -472,41 +473,102 @@ main {
   gap: 16px;
 }
 
-.chat-stream {
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 24px;
+  width: 100%;
+  max-width: 1560px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.side-chat {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 420px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.side-chat .side-scroll {
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  min-height: 100%;
+  padding-bottom: 130px;
 }
 
-.chat-turn {
-  scroll-margin-top: 84px;
+/* 左右聊天错开高度与间距，更像真实对话 */
+.side-chat.left .side-scroll {
+  padding-top: 48px;
+  gap: 40px;
 }
 
-.turn-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 680px) minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
+.side-chat.right .side-scroll {
+  padding-top: 14px;
+  gap: 34px;
 }
 
-.turn-left {
-  position: sticky;
-  top: 76px;
-  align-self: start;
-  min-width: 0;
+.side-chat .side-msg {
+  animation: side-msg-in 0.25s ease;
 }
 
-.turn-right {
-  position: sticky;
-  top: 76px;
-  align-self: start;
-  min-width: 0;
+.side-chat .side-msg:nth-child(3n) { margin-top: 14px; }
+.side-chat .side-msg:nth-child(even) { margin-top: 8px; }
+
+.side-chat.right .side-msg {
   display: flex;
   justify-content: flex-end;
 }
 
-.turn-center {
+@keyframes side-msg-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.ai-bubble.thinking {
+  display: inline-block;
+  padding: 8px 14px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px 16px 16px 4px;
+  color: #94a3b8;
+  font-size: 13px;
+  animation: thinking-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes thinking-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.center-results {
+  flex: 0 0 680px;
+  max-width: 680px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 130px;
+}
+
+.center-block { scroll-margin-top: 12px; }
+
+.center-block + .center-block {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.center-inline-chat {
+  display: none;
+  margin-bottom: 16px;
+}
+
+.inline-query-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
 }
 
 .user-bubble {
@@ -521,6 +583,8 @@ main {
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.18);
 }
 
+.side-chat.right .user-bubble { max-width: 92%; }
+
 .ai-thinking {
   display: flex;
   align-items: center;
@@ -530,58 +594,57 @@ main {
   padding: 8px 2px;
 }
 
-.turn-center .section {
+.center-block .section {
   margin-top: 16px;
 }
 
-.turn-center .section:first-child {
+.center-block .section:first-of-type {
   margin-top: 0;
 }
 
-.turn-center .section h2 {
+.center-block .section h2 {
   font-size: 14px;
 }
 
-@media (max-width: 1120px) {
-  .turn-layout {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
+@media (max-width: 1200px) {
+  .side-chat {
+    display: none;
   }
 
-  .turn-right {
-    order: 1;
-    position: static;
+  .center-inline-chat {
+    display: block;
   }
 
-  .turn-left {
-    order: 2;
-    position: static;
+  .center-results {
+    flex: 1 1 auto;
+    max-width: none;
   }
 
-  .turn-center {
-    order: 3;
+  .stage {
+    padding: 0 16px;
+  }
+
+  .composer-bar {
+    width: calc(100vw - 24px);
   }
 }
 
-.workspace.with-pane .turn-layout {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.workspace.with-pane .stage {
+  padding: 0 16px;
+  gap: 0;
 }
 
-.workspace.with-pane .turn-right {
-  order: 1;
-  position: static;
+.workspace.with-pane .side-chat {
+  display: none;
 }
 
-.workspace.with-pane .turn-left {
-  order: 2;
-  position: static;
+.workspace.with-pane .center-inline-chat {
+  display: block;
 }
 
-.workspace.with-pane .turn-center {
-  order: 3;
+.workspace.with-pane .center-results {
+  flex: 1 1 auto;
+  max-width: none;
 }
 
 .composer-bar {

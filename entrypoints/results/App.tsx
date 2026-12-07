@@ -17,6 +17,7 @@ type Panel = 'memory' | 'settings' | null;
 interface Turn {
   id: number;
   query: string;
+  effectiveQuery?: string;
   status: 'loading' | 'done' | 'error';
   error?: string;
   intent?: IntentResult;
@@ -24,7 +25,6 @@ interface Turn {
   searchErrors?: SearchResult['errors'];
   answer?: AnswerResult;
   answerLoading: boolean;
-  answerError?: string;
 }
 
 const initialParams = new URLSearchParams(location.search);
@@ -43,6 +43,8 @@ export default function App() {
   const startedRef = useRef(false);
   const turnRefs = useRef(new Map<number, HTMLDivElement>());
   const inputRef = useRef<HTMLInputElement>(null);
+  const leftChatRef = useRef<HTMLDivElement>(null);
+  const rightChatRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -57,6 +59,12 @@ export default function App() {
     if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setPendingScroll(null);
   }, [turns, pendingScroll]);
+
+  useEffect(() => {
+    if (turns.length === 0) return;
+    leftChatRef.current?.scrollTo({ top: leftChatRef.current.scrollHeight, behavior: 'smooth' });
+    rightChatRef.current?.scrollTo({ top: rightChatRef.current.scrollHeight, behavior: 'smooth' });
+  }, [turns]);
 
   function updateTurn(id: number, patch: Partial<Turn>) {
     setTurns((prev) => prev.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
@@ -82,9 +90,9 @@ export default function App() {
       return;
     }
     const intent = classifyResponse.data;
-    updateTurn(id, { intent });
-
     const effectiveQuery = intent.rewrittenQuery?.trim() || query;
+    updateTurn(id, { intent, effectiveQuery });
+
     const searchResponse = await sendMessage<SearchResult>({
       type: 'search',
       query,
@@ -115,7 +123,7 @@ export default function App() {
     if (answerResponse.ok) {
       updateTurn(id, { answer: answerResponse.data, answerLoading: false });
     } else {
-      updateTurn(id, { answerError: answerResponse.error, answerLoading: false });
+      updateTurn(id, { answerLoading: false });
     }
   }
 
@@ -146,6 +154,16 @@ export default function App() {
 
   const busy = turns.some((turn) => turn.status === 'loading' || turn.answerLoading);
 
+  const renderAnswer = (turn: Turn) => (
+    <AIAnswerCard
+      loading={turn.status === 'done' && turn.answerLoading}
+      result={turn.answer ?? null}
+      guessQuery={turn.effectiveQuery ?? turn.query}
+      onFollowUp={(question) => void ask(question)}
+      onCite={(index) => handleCite(turn, index)}
+    />
+  );
+
   return (
     <div className={`workspace ${panel ? 'with-pane' : ''}`}>
       <div className="results-col">
@@ -169,86 +187,98 @@ export default function App() {
           </div>
         </header>
 
-        <main>
-          {turns.length === 0 && (
-            <div className="welcome">
-              <h1>有什么想知道的？</h1>
-              <p>
-                在底部输入任何问题或关键词。你的问题会出现在右侧，AI 回答出现在左侧，搜索结果以卡片呈现在中间；每次发送会自动定位到新结果。
-              </p>
+        <div className="stage">
+          <aside className="side-chat left">
+            <div className="side-scroll" ref={leftChatRef}>
+              {turns.map((turn) => (
+                <div key={turn.id} className="side-msg">
+                  {turn.status === 'loading' ? (
+                    <div className="ai-bubble thinking">正在思考…</div>
+                  ) : (
+                    renderAnswer(turn)
+                  )}
+                </div>
+              ))}
             </div>
-          )}
+          </aside>
 
-          <div className="chat-stream">
+          <section className="center-results">
+            {turns.length === 0 && (
+              <div className="welcome">
+                <h1>有什么想知道的？</h1>
+                <p>
+                  底部输入任何问题或关键词：你的问题出现在右侧，AI 回答出现在左侧，搜索结果在中间——三者可以各自滚动，互不打扰。
+                </p>
+              </div>
+            )}
+
             {turns.map((turn) => (
               <div
                 key={turn.id}
-                className="chat-turn"
+                className="center-block"
                 ref={(element) => {
                   if (element) turnRefs.current.set(turn.id, element);
                   else turnRefs.current.delete(turn.id);
                 }}
               >
-                <div className="turn-layout">
-                  <div className="turn-left">
-                    {turn.status === 'done' &&
-                      (turn.answerLoading || turn.answer || turn.answerError) && (
-                        <AIAnswerCard
-                          loading={turn.answerLoading}
-                          result={turn.answer ?? null}
-                          error={turn.answerError}
-                          onFollowUp={(question) => void ask(question)}
-                          onCite={(index) => handleCite(turn, index)}
-                        />
-                      )}
-                  </div>
-
-                  <div className="turn-center">
-                    {turn.status === 'loading' && (
-                      <div className="ai-thinking">
-                        <span className="spinner" />
-                        正在搜索并组织回答…
-                      </div>
-                    )}
-
-                    {turn.status === 'error' && (
-                      <div className="notice error">出错了：{turn.error}</div>
-                    )}
-
-                    {turn.status === 'done' && (
-                      <>
-                        {turn.items && turn.items.length > 0 && (
-                          <ResultSections
-                            items={turn.items}
-                            intent={turn.intent?.intent ?? 'article'}
-                            turnId={turn.id}
-                          />
-                        )}
-
-                        {turn.items && turn.items.length === 0 && !turn.searchErrors?.length && (
-                          <div className="notice">没有找到结果，可以换个说法再试。</div>
-                        )}
-
-                        {turn.searchErrors && turn.searchErrors.length > 0 && (
-                          <div className="source-errors">
-                            部分来源请求失败：
-                            {turn.searchErrors
-                              .map((entry) => `${entry.backend}（${entry.message}）`)
-                              .join('；')}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  <div className="turn-right">
+                <div className="center-inline-chat">
+                  <div className="inline-query-row">
                     <div className="user-bubble">{turn.query}</div>
                   </div>
+                  {turn.status === 'loading' ? (
+                    <div className="ai-bubble thinking">正在思考…</div>
+                  ) : (
+                    renderAnswer(turn)
+                  )}
                 </div>
+
+                {turn.status === 'loading' && (
+                  <div className="ai-thinking">
+                    <span className="spinner" />
+                    正在搜索并组织回答…
+                  </div>
+                )}
+
+                {turn.status === 'error' && <div className="notice error">出错了：{turn.error}</div>}
+
+                {turn.status === 'done' && (
+                  <>
+                    {turn.items && turn.items.length > 0 && (
+                      <ResultSections
+                        items={turn.items}
+                        intent={turn.intent?.intent ?? 'article'}
+                        turnId={turn.id}
+                      />
+                    )}
+
+                    {turn.items && turn.items.length === 0 && !turn.searchErrors?.length && (
+                      <div className="notice">没有找到结果，可以换个说法再试。</div>
+                    )}
+
+                    {turn.searchErrors && turn.searchErrors.length > 0 && (
+                      <div className="source-errors">
+                        部分来源请求失败：
+                        {turn.searchErrors
+                          .map((entry) => `${entry.backend}（${entry.message}）`)
+                          .join('；')}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             ))}
-          </div>
-        </main>
+          </section>
+
+          <aside className="side-chat right">
+            <div className="side-scroll" ref={rightChatRef}>
+              {turns.map((turn) => (
+                <div key={turn.id} className="side-msg">
+                  <div className="user-bubble">{turn.query}</div>
+                </div>
+              ))}
+            </div>
+          </aside>
+        </div>
 
         <form className="composer-bar" onSubmit={submit}>
           <input

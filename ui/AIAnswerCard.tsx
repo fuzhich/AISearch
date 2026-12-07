@@ -5,12 +5,12 @@ import './ai-answer.css';
 interface Props {
   loading: boolean;
   result: AnswerResult | null;
-  error?: string;
+  guessQuery: string;
   onFollowUp: (query: string) => void;
   onCite: (index: number) => void;
 }
 
-export function AIAnswerCard({ loading, result, error, onFollowUp, onCite }: Props) {
+export function AIAnswerCard({ loading, result, guessQuery, onFollowUp, onCite }: Props) {
   const [visible, setVisible] = useState(0);
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function AIAnswerCard({ loading, result, error, onFollowUp, onCite }: Pro
       <section className="ai-answer loading">
         <div className="ai-answer-head">
           <span className="ai-spark">✨</span> AI 回答
-          <span className="ai-typing">正在阅读搜索结果并组织回答…</span>
+          <span className="ai-typing">正在组织回答…</span>
         </div>
         <div className="skeleton-line w80" />
         <div className="skeleton-line w95" />
@@ -49,14 +49,10 @@ export function AIAnswerCard({ loading, result, error, onFollowUp, onCite }: Pro
   }
 
   if (!result) {
-    if (!error) return null;
     return (
-      <section className="ai-answer unavailable">
-        <div className="ai-answer-head">
-          <span className="ai-spark">✨</span> AI 回答
-        </div>
-        <p className="ai-unavailable-text">
-          暂时无法生成回答：{error}。你仍可以查看下方的搜索结果。
+      <section className="ai-answer guess">
+        <p className="guess-text">
+          <span className="ai-spark">✨</span> 我猜你想搜的是「{guessQuery}」
         </p>
       </section>
     );
