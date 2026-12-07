@@ -38,9 +38,11 @@ export default function App() {
   const [input, setInput] = useState('');
   const [panel, setPanel] = useState<Panel>(initialPanel);
   const [memoryVersion, setMemoryVersion] = useState(0);
+  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  const turnRefs = useRef(new Map<number, HTMLDivElement>());
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -50,9 +52,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (turns.length === 0) return;
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [turns.length]);
+    if (pendingScroll === null) return;
+    const element = turnRefs.current.get(pendingScroll);
+    if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setPendingScroll(null);
+  }, [turns, pendingScroll]);
 
   function updateTurn(id: number, patch: Partial<Turn>) {
     setTurns((prev) => prev.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
@@ -63,12 +67,14 @@ export default function App() {
     if (!query) return;
 
     setInput('');
+    inputRef.current?.focus();
     const url = new URL(location.href);
     url.searchParams.set('q', query);
     history.replaceState(null, '', url.toString());
 
     const id = ++turnSeq.current;
     setTurns((prev) => [...prev, { id, query, status: 'loading', answerLoading: false }]);
+    setPendingScroll(id);
 
     const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query });
     if (!classifyResponse.ok) {
@@ -145,30 +151,22 @@ export default function App() {
       <div className="results-col">
         <header className="topbar">
           <span className="brand">AISearch</span>
-          <form className="search-form" onSubmit={submit}>
-            <input
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="和 AI 聊聊，或搜索任何内容…"
-            />
-            <button type="submit" className="primary">
-              发送
+          <div className="top-actions">
+            <button
+              type="button"
+              className={`link ${panel === 'memory' ? 'active' : ''}`}
+              onClick={() => selectPanel(panel === 'memory' ? null : 'memory')}
+            >
+              记忆
             </button>
-          </form>
-          <button
-            type="button"
-            className={`link ${panel === 'memory' ? 'active' : ''}`}
-            onClick={() => selectPanel(panel === 'memory' ? null : 'memory')}
-          >
-            记忆
-          </button>
-          <button
-            type="button"
-            className={`link ${panel === 'settings' ? 'active' : ''}`}
-            onClick={() => selectPanel(panel === 'settings' ? null : 'settings')}
-          >
-            设置
-          </button>
+            <button
+              type="button"
+              className={`link ${panel === 'settings' ? 'active' : ''}`}
+              onClick={() => selectPanel(panel === 'settings' ? null : 'settings')}
+            >
+              设置
+            </button>
+          </div>
         </header>
 
         <main>
@@ -176,22 +174,36 @@ export default function App() {
             <div className="welcome">
               <h1>有什么想知道的？</h1>
               <p>
-                输入任何问题或关键词。AI 会先直接回答，再把搜索结果以卡片呈现在回答下方；每次搜索都会自动记入
-                AI 记忆。
+                在底部输入任何问题或关键词。你的问题会出现在右侧，AI 回答出现在左侧，搜索结果以卡片呈现在中间；每次发送会自动定位到新结果。
               </p>
             </div>
           )}
 
           <div className="chat-stream">
             {turns.map((turn) => (
-              <div key={turn.id} className="chat-turn">
-                <div className="user-row">
-                  <div className="user-bubble">{turn.query}</div>
-                </div>
+              <div
+                key={turn.id}
+                className="chat-turn"
+                ref={(element) => {
+                  if (element) turnRefs.current.set(turn.id, element);
+                  else turnRefs.current.delete(turn.id);
+                }}
+              >
+                <div className="turn-layout">
+                  <div className="turn-left">
+                    {turn.status === 'done' &&
+                      (turn.answerLoading || turn.answer || turn.answerError) && (
+                        <AIAnswerCard
+                          loading={turn.answerLoading}
+                          result={turn.answer ?? null}
+                          error={turn.answerError}
+                          onFollowUp={(question) => void ask(question)}
+                          onCite={(index) => handleCite(turn, index)}
+                        />
+                      )}
+                  </div>
 
-                <div className="ai-row">
-                  <div className="ai-avatar">✨</div>
-                  <div className="ai-body">
+                  <div className="turn-center">
                     {turn.status === 'loading' && (
                       <div className="ai-thinking">
                         <span className="spinner" />
@@ -199,20 +211,12 @@ export default function App() {
                       </div>
                     )}
 
-                    {turn.status === 'error' && <div className="notice error">出错了：{turn.error}</div>}
+                    {turn.status === 'error' && (
+                      <div className="notice error">出错了：{turn.error}</div>
+                    )}
 
                     {turn.status === 'done' && (
                       <>
-                        {(turn.answerLoading || turn.answer || turn.answerError) && (
-                          <AIAnswerCard
-                            loading={turn.answerLoading}
-                            result={turn.answer ?? null}
-                            error={turn.answerError}
-                            onFollowUp={(question) => void ask(question)}
-                            onCite={(index) => handleCite(turn, index)}
-                          />
-                        )}
-
                         {turn.items && turn.items.length > 0 && (
                           <ResultSections
                             items={turn.items}
@@ -236,12 +240,27 @@ export default function App() {
                       </>
                     )}
                   </div>
+
+                  <div className="turn-right">
+                    <div className="user-bubble">{turn.query}</div>
+                  </div>
                 </div>
               </div>
             ))}
-            <div ref={endRef} />
           </div>
         </main>
+
+        <form className="composer-bar" onSubmit={submit}>
+          <input
+            ref={inputRef}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="问点什么，或搜索任何内容…"
+          />
+          <button type="submit" className="primary">
+            发送
+          </button>
+        </form>
       </div>
 
       <MemoryMuncher
