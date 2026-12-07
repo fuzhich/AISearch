@@ -527,6 +527,13 @@ main {
   padding: 8px 2px;
 }
 
+.ai-body .ai-answer {
+  position: sticky;
+  top: 70px;
+  z-index: 6;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(37, 99, 235, 0.08);
+}
+
 .ai-body .section {
   margin-top: 16px;
 }
