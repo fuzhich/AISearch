@@ -53,8 +53,10 @@ export interface ImageItem extends BaseItem {
 
 export interface VideoItem extends BaseItem {
   intent: 'video';
-  provider: 'bilibili';
+  provider: 'bilibili' | 'pexels';
   embedUrl?: string;
+  /** 直链 mp4（Pexels 等），用 video 标签播放 */
+  videoUrl?: string;
   coverUrl?: string;
   author?: string;
   duration?: string;

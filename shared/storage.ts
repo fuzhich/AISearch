@@ -8,6 +8,8 @@ export interface Settings {
   memoryEnabled: boolean;
   /** 传给 LLM 的最近记忆条数（上下文窗口） */
   contextWindow: number;
+  /** Pexels 免费 API Key（可选，视频兜底源） */
+  pexelsApiKey: string;
 }
 
 export interface ProviderPreset {
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: '',
   memoryEnabled: true,
   contextWindow: 5,
+  pexelsApiKey: '',
 };
 
 export async function getSettings(): Promise<Settings> {

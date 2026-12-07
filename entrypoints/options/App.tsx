@@ -14,6 +14,7 @@ const CUSTOM_MODEL = '__custom__';
 const TABS = [
   { id: 'llm', label: '意图识别 LLM' },
   { id: 'memory', label: '记忆与上下文' },
+  { id: 'sources', label: '数据源' },
   { id: 'about', label: '关于' },
 ] as const;
 
@@ -221,6 +222,31 @@ export default function App() {
               </button>
               {saved && <span className="saved">已保存</span>}
               {memoryCleared && <span className="saved">已清空</span>}
+            </div>
+          </section>
+        )}
+
+        {tab === 'sources' && (
+          <section>
+            <h2>数据源</h2>
+            <p className="hint">
+              B站视频搜索已改用 WBI 签名接口，无需配置。Pexels 作为视频兜底源：在 pexels.com/api
+              免费注册即可获取 Key，填入后 B 站失败时仍能出视频结果（库存素材视频、英文内容库）。
+            </p>
+            <label>
+              Pexels API Key（可选）
+              <input
+                value={settings.pexelsApiKey}
+                onChange={(event) => setSettings({ ...settings, pexelsApiKey: event.target.value })}
+                placeholder="粘贴 Pexels API Key"
+                autoComplete="off"
+              />
+            </label>
+            <div className="actions">
+              <button type="button" className="primary" onClick={() => void save()}>
+                保存
+              </button>
+              {saved && <span className="saved">已保存</span>}
             </div>
           </section>
         )}

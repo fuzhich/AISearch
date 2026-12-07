@@ -4,9 +4,16 @@ import { mergeItems } from './merge';
 import { bingBackend } from './adapters/bing';
 import { bingImagesBackend } from './adapters/bing-images';
 import { bilibiliBackend } from './adapters/bilibili';
+import { pexelsBackend } from './adapters/pexels';
 import { demoBackend } from './adapters/demo';
 
-const BACKENDS: SearchBackend[] = [bingBackend, bingImagesBackend, bilibiliBackend, demoBackend];
+const BACKENDS: SearchBackend[] = [
+  bingBackend,
+  bingImagesBackend,
+  bilibiliBackend,
+  pexelsBackend,
+  demoBackend,
+];
 
 export async function searchByIntent(query: string, intent: Intent): Promise<SearchResult> {
   const candidates = BACKENDS.filter(

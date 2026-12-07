@@ -10,6 +10,7 @@ export default defineConfig({
       'https://cn.bing.com/*',
       'https://www.bing.com/*',
       'https://api.bilibili.com/*',
+      'https://api.pexels.com/*',
       'https://api.deepseek.com/*',
       'https://open.bigmodel.cn/*',
       'https://dashscope.aliyuncs.com/*',

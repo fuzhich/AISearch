@@ -35,7 +35,7 @@ npm run check    # 提交前必跑：typecheck + 单测 + 构建
 npm run build    # 产物在 .output/chrome-mv3/，用 Chrome "加载已解压的扩展程序"
 ```
 
-无 LLM Key 也能用：意图识别回退到规则模式；数据来自 Bing（文章/图片）与哔哩哔哩搜索 API（视频）。设置页可启用 OpenAI 兼容的 LLM（DeepSeek / 智谱 / 百炼 / OpenAI 预设）。输入 `demo` 可离线查看全部卡片样式的演示数据。
+无 LLM Key 也能用：意图识别回退到规则模式；数据来自 Bing（文章/图片）、哔哩哔哩（视频，WBI 签名搜索接口）。可选接入 Pexels 视频作为兜底源（设置 → 数据源填免费 Key，页内直链播放）。设置页可启用 OpenAI 兼容的 LLM（DeepSeek / 智谱 / 百炼 / OpenAI 预设）。输入 `demo` 可离线查看全部卡片样式的演示数据。
 
 ## 仓库结构
 
@@ -68,6 +68,7 @@ AISearch/
 - [x] Phase 4.2：同步滚动、点击气泡定位结果；资料收藏（拖卡片入聊天）
 - [x] Phase 4.4：资料与对话历史嵌入 AI 回答上下文（DeepSeek 前缀缓存友好）
 - [x] Phase 5：检索式记忆 + 自动反思画像（替代"最近 X 条"窗口）
+- [x] Phase 6：B站 WBI 签名搜索 + Pexels 视频兜底源
 - [ ] Phase 5：候选见 [docs/开发日志.md](docs/开发日志.md)（阅读模式、site/download 来源、更多检索后端）
 
 ## 技术约束
