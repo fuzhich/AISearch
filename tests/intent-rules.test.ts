@@ -22,6 +22,16 @@ describe('classifyByRules', () => {
     expect(classifyByRules('site:example.com').intent).toBe('site');
   });
 
+  it('识别音乐意图', () => {
+    expect(classifyByRules('周杰伦 音乐').intent).toBe('audio');
+    expect(classifyByRules('听歌 无损').intent).toBe('audio');
+  });
+
+  it('识别地图意图', () => {
+    expect(classifyByRules('上海 地图').intent).toBe('map');
+    expect(classifyByRules('附近的地铁站').intent).toBe('map');
+  });
+
   it('默认回退到文章意图', () => {
     const result = classifyByRules('黑洞是什么');
     expect(result.intent).toBe('article');

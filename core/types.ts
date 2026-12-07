@@ -1,11 +1,21 @@
-export type Intent = 'article' | 'image' | 'video' | 'site' | 'download';
+export type Intent = 'article' | 'image' | 'video' | 'audio' | 'map' | 'site' | 'download';
 
-export const INTENTS: Intent[] = ['article', 'image', 'video', 'site', 'download'];
+export const INTENTS: Intent[] = [
+  'article',
+  'image',
+  'video',
+  'audio',
+  'map',
+  'site',
+  'download',
+];
 
 export const INTENT_LABELS: Record<Intent, string> = {
   article: '文章',
   image: '图片',
   video: '视频',
+  audio: '音乐',
+  map: '地图',
   site: '网站',
   download: '下载资源',
 };
@@ -65,6 +75,26 @@ export interface VideoItem extends BaseItem {
   viewCount?: number;
 }
 
+export interface AudioItem extends BaseItem {
+  intent: 'audio';
+  provider: 'audius';
+  /** 可直接播放的音频地址 */
+  audioUrl: string;
+  coverUrl?: string;
+  artist?: string;
+  duration?: string;
+}
+
+export interface MapItem extends BaseItem {
+  intent: 'map';
+  provider: 'amap';
+  lat: number;
+  lon: number;
+  address?: string;
+  /** 高德静态地图图片地址 */
+  mapImageUrl: string;
+}
+
 export interface SiteItem extends BaseItem {
   intent: 'site';
   domain: string;
@@ -74,7 +104,14 @@ export interface DownloadItem extends BaseItem {
   intent: 'download';
 }
 
-export type ContentItem = ArticleItem | ImageItem | VideoItem | SiteItem | DownloadItem;
+export type ContentItem =
+  | ArticleItem
+  | ImageItem
+  | VideoItem
+  | AudioItem
+  | MapItem
+  | SiteItem
+  | DownloadItem;
 
 export interface SearchResult {
   items: ContentItem[];

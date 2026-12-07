@@ -92,7 +92,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="side-foot">v0.1.0 · Phase 12</div>
+        <div className="side-foot">v0.1.0 · Phase 13</div>
       </aside>
 
       <main className="content">
@@ -315,6 +315,20 @@ export default function App() {
                 autoComplete="off"
               />
             </label>
+
+            <label>
+              高德地图 Web 服务 Key（可选）
+              <input
+                value={settings.amapKey}
+                onChange={(event) => setSettings({ ...settings, amapKey: event.target.value })}
+                placeholder="在 lbs.amap.com 免费申请后粘贴"
+                autoComplete="off"
+              />
+            </label>
+            <p className="hint">
+              配置后「地图」类查询会渲染地点卡片与静态地图（静态图片，不加载远程
+              JS）；不配置时地图意图回退为普通网页结果。
+            </p>
             <div className="actions">
               <button type="button" className="primary" onClick={() => void save()}>
                 保存
@@ -328,8 +342,8 @@ export default function App() {
           <section>
             <h2>关于</h2>
             <p className="hint">
-              AISearch v0.1.0 · Phase 12。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
-              DeepSeek 搜索（可选）/ Pexels（可选）。
+              AISearch v0.1.0 · Phase 13。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
+              Audius 音乐 / 高德地图（可选）/ DeepSeek 搜索（可选）/ Pexels（可选）。
             </p>
             <p className="hint">
               AI 采用工具调用循环：模型自主调用 search / use_materials / recall_memory /

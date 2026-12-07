@@ -12,6 +12,8 @@ export default defineConfig({
       'https://api.bilibili.com/*',
       'https://api.pexels.com/*',
       'https://api.deepseek.com/*',
+      'https://api.audius.co/*',
+      'https://restapi.amap.com/*',
       'https://open.bigmodel.cn/*',
       'https://dashscope.aliyuncs.com/*',
       'https://api.openai.com/*',

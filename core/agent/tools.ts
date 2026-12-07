@@ -66,7 +66,7 @@ export function buildAgentTools(input: AgentInput, materialCap: number): ChatToo
       type: 'function',
       function: {
         name: 'search',
-        description: `检索互联网内容（文章/图片/视频），返回带摘要的结果列表。最多调用 ${input.maxSearches} 次；复杂需求可拆成多个子查询分次检索，简单问题一次即可。`,
+        description: `检索互联网内容（文章/图片/视频/音乐/地图地点），返回带摘要的结果列表。最多调用 ${input.maxSearches} 次；复杂需求可拆成多个子查询分次检索，简单问题一次即可。`,
         parameters: {
           type: 'object',
           properties: {
@@ -74,7 +74,7 @@ export function buildAgentTools(input: AgentInput, materialCap: number): ChatToo
             intent: {
               type: 'string',
               enum: [...INTENTS],
-              description: '要检索的内容类型，默认 article；需要图片用 image，视频用 video',
+              description: '要检索的内容类型，默认 article；图片用 image，视频用 video，音乐用 audio，地点/地图用 map',
             },
             limit: {
               type: 'integer',

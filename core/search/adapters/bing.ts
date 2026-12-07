@@ -6,7 +6,7 @@ import { decodeEntities, decodeBase64Url } from '../../../shared/html';
 export const bingBackend: SearchBackend = {
   id: 'bing',
   label: 'Bing 网页',
-  supportedIntents: ['article'],
+  supportedIntents: ['article', 'audio', 'map'],
   async search(query) {
     const response = await fetch(
       `https://cn.bing.com/search?q=${encodeURIComponent(query)}&setlang=zh-Hans`,

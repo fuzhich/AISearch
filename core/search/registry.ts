@@ -6,6 +6,8 @@ import { bingImagesBackend } from './adapters/bing-images';
 import { bilibiliBackend } from './adapters/bilibili';
 import { pexelsBackend } from './adapters/pexels';
 import { deepseekSearchBackend } from './adapters/deepseek-search';
+import { audiusBackend } from './adapters/audius';
+import { amapBackend } from './adapters/amap';
 import { demoBackend } from './adapters/demo';
 
 const BACKENDS: SearchBackend[] = [
@@ -14,6 +16,8 @@ const BACKENDS: SearchBackend[] = [
   bilibiliBackend,
   pexelsBackend,
   deepseekSearchBackend,
+  audiusBackend,
+  amapBackend,
   demoBackend,
 ];
 

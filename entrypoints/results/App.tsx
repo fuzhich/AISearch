@@ -34,6 +34,8 @@ import { WebViewer } from '../../ui/WebViewer';
 import { ArticleCard } from '../../ui/ArticleCard';
 import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
+import { AudioCard } from '../../ui/AudioCard';
+import { MapCard } from '../../ui/MapCard';
 import { LinkCard } from '../../ui/LinkCard';
 
 type Panel = 'settings' | null;
@@ -706,7 +708,11 @@ function MaterialMessage({
       ? (item.thumbnailUrl ?? item.imageUrl)
       : item.intent === 'video'
         ? item.coverUrl
-        : undefined;
+        : item.intent === 'audio'
+          ? item.coverUrl
+          : item.intent === 'map'
+            ? item.mapImageUrl
+            : undefined;
 
   return (
     <div className="material-bubble">
@@ -762,7 +768,9 @@ function ResultSections({
                 ? 'image-grid'
                 : section.intent === 'video'
                   ? 'video-grid'
-                  : 'list'
+                  : section.intent === 'map'
+                    ? 'map-grid'
+                    : 'list'
             }
           >
             {section.items.map((item) => renderCard(item, turnId, onOpen))}
@@ -791,6 +799,10 @@ function renderCard(item: ContentItem, turnId: number, onOpen: (item: ContentIte
       return <ImageCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'video':
       return <VideoCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
+    case 'audio':
+      return <AudioCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
+    case 'map':
+      return <MapCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'site':
     case 'download':
       return <LinkCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;

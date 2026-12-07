@@ -68,6 +68,8 @@ describe('parseLlmIntent', () => {
 
   it('支持中文意图别名', () => {
     expect(parseLlmIntent('{"intent":"下载"}').intent).toBe('download');
+    expect(parseLlmIntent('{"intent":"音乐"}').intent).toBe('audio');
+    expect(parseLlmIntent('{"intent":"地图"}').intent).toBe('map');
   });
 
   it('未知意图抛出错误', () => {

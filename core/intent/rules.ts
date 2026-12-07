@@ -10,6 +10,14 @@ const PATTERNS: { intent: Intent; regex: RegExp }[] = [
     regex: /官网|官方网站|网址|网页版|登录入口|site:\s*\S+/,
   },
   {
+    intent: 'map',
+    regex: /地图|导航|路线|怎么走|附近|公交|地铁|地址/,
+  },
+  {
+    intent: 'audio',
+    regex: /音乐|歌曲|单曲|专辑|歌单|听歌|音频|ost|bgm|\bmp3\b|\bflac\b/,
+  },
+  {
     intent: 'video',
     regex: /视频|播放|短片|电影|纪录片|番剧|直播|bilibili|b站|抖音|youtube|mv\b/,
   },

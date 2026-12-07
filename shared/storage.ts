@@ -20,6 +20,8 @@ export interface Settings {
   searchMaxPerRound: number;
   /** 是否使用 DeepSeek 联网搜索（独立 Search API，仅 DeepSeek 服务商生效） */
   deepseekSearchEnabled: boolean;
+  /** 高德地图 Web 服务 Key（可选，地图意图渲染依赖它） */
+  amapKey: string;
 }
 
 export interface ProviderPreset {
@@ -70,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   searchMaxRounds: 3,
   searchMaxPerRound: 10,
   deepseekSearchEnabled: true,
+  amapKey: '',
 };
 
 export async function getSettings(): Promise<Settings> {
