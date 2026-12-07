@@ -8,8 +8,9 @@ import {
   type MouseEvent,
 } from 'react';
 import { browser } from 'wxt/browser';
-import { INTENT_LABELS, type ContentItem, type Intent, type IntentResult, type SearchResult } from '../../core/types';
+import { INTENT_LABELS, type ContentItem, type Intent, type SearchResult } from '../../core/types';
 import type { AnswerResult } from '../../core/answer/generate';
+import type { AgentResult } from '../../core/agent/run';
 import { buildSections } from '../../core/render/sections';
 import {
   addSessionMaterial,
@@ -44,7 +45,7 @@ interface Turn {
   effectiveQuery?: string;
   status: 'loading' | 'done' | 'error';
   error?: string;
-  intent?: IntentResult;
+  intent?: Intent;
   items?: ContentItem[];
   searchErrors?: SearchResult['errors'];
   searched?: boolean;
@@ -119,7 +120,7 @@ export default function App() {
             effectiveQuery: turn.effectiveQuery,
             status: turn.status as 'done' | 'error',
             error: turn.error,
-            intent: turn.intent?.intent,
+            intent: turn.intent,
             items: turn.query.toLowerCase() === 'demo' ? [] : turn.items?.slice(0, 8),
             searchErrors: turn.searchErrors,
             searched: turn.searched,
@@ -225,76 +226,46 @@ export default function App() {
     url.searchParams.set('session', sessionId);
     history.replaceState(null, '', url.toString());
 
+    const answerHistory = turns
+      .filter((turn) => turn.answer)
+      .slice(-3)
+      .map((turn) => ({ query: turn.query, answer: turn.answer!.answer }));
+
     const id = ++turnSeq.current;
     setTurns((prev) => [
       ...prev,
       { id, query, createdAt: Date.now(), status: 'loading', answerLoading: false },
     ]);
 
-    const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query, sessionId });
-    if (!classifyResponse.ok) {
-      updateTurn(id, { status: 'error', error: classifyResponse.error });
+    const response = await sendMessage<AgentResult>({
+      type: 'agent',
+      query,
+      sessionId,
+      history: answerHistory,
+    });
+    if (!response.ok) {
+      updateTurn(id, { status: 'error', error: response.error });
       return;
     }
-    const intent = classifyResponse.data;
-    const effectiveQuery = intent.rewrittenQuery?.trim() || query;
-    updateTurn(id, { intent, effectiveQuery });
 
-    const needsSearch = intent.needsSearch !== false;
-    let items: ContentItem[] = [];
-    let searchErrors: SearchResult['errors'] = [];
-    if (needsSearch) {
-      const searchResponse = await sendMessage<SearchResult>({
-        type: 'search',
-        query,
-        effectiveQuery,
-        intent: intent.intent,
-      });
-      if (!searchResponse.ok) {
-        updateTurn(id, { status: 'error', error: searchResponse.error });
-        return;
-      }
-      items = searchResponse.data.items;
-      searchErrors = searchResponse.data.errors;
-    }
-
-    const isDemo = query.toLowerCase() === 'demo';
+    const data = response.data;
     updateTurn(id, {
       status: 'done',
-      items,
-      searchErrors,
-      searched: needsSearch,
-      answerLoading: !isDemo,
+      intent: data.intent,
+      effectiveQuery: data.effectiveQuery,
+      items: data.items,
+      searchErrors: data.searchErrors,
+      searched: data.searched,
+      answer: data.answer,
+      answerLoading: false,
     });
-    if (isDemo) return;
 
-    if (needsSearch) {
-      void sendMessage({ type: 'reflect-memory', query, intent: intent.intent, sessionId }).catch(
+    if (data.searched) {
+      void sendMessage({ type: 'reflect-memory', query, intent: data.intent, sessionId }).catch(
         () => {
           // 自动反思失败不打断主流程
         },
       );
-    }
-
-    const answerHistory = turns
-      .filter((turn) => turn.answer)
-      .slice(-3)
-      .map((turn) => ({ query: turn.query, answer: turn.answer!.answer }));
-
-    const answerResponse = await sendMessage<AnswerResult>({
-      type: 'answer',
-      query,
-      intent: intent.intent,
-      items,
-      history: answerHistory,
-      sessionId,
-      usedMaterialIds: intent.usedMaterialIds,
-    });
-    if (answerResponse.ok) {
-      updateTurn(id, { answer: answerResponse.data, answerLoading: false });
-    } else {
-      console.warn('[AISearch] AI 回答生成失败:', answerResponse.error);
-      updateTurn(id, { answerLoading: false });
     }
   }
 
@@ -319,9 +290,7 @@ export default function App() {
       effectiveQuery: snapshot.effectiveQuery,
       status: snapshot.status,
       error: snapshot.error,
-      intent: snapshot.intent
-        ? { intent: snapshot.intent, confidence: 1, source: 'rule' }
-        : undefined,
+      intent: snapshot.intent,
       items: snapshot.items,
       searchErrors: snapshot.searchErrors,
       searched: snapshot.searched,
@@ -613,7 +582,7 @@ export default function App() {
                         {turn.items && turn.items.length > 0 && (
                           <ResultSections
                             items={turn.items}
-                            intent={turn.intent?.intent ?? 'article'}
+                            intent={turn.intent ?? 'article'}
                             turnId={turn.id}
                             onOpen={openViewer}
                           />

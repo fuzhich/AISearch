@@ -92,7 +92,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="side-foot">v0.1.0 · Phase 11</div>
+        <div className="side-foot">v0.1.0 · Phase 12</div>
       </aside>
 
       <main className="content">
@@ -260,20 +260,20 @@ export default function App() {
                   setSettings({ ...settings, multiSearchEnabled: event.target.checked })
                 }
               />
-              启用多轮检索（AI 规划子查询，覆盖不足才追加一轮）
+              允许多轮检索（AI 自行决定是否分多次检索）
             </label>
 
             <label>
-              最多检索轮数
+              最多检索次数
               <select
                 value={String(settings.searchMaxRounds)}
                 onChange={(event) =>
                   setSettings({ ...settings, searchMaxRounds: Number(event.target.value) || 1 })
                 }
               >
-                <option value="1">1 轮（单次检索）</option>
-                <option value="2">2 轮</option>
-                <option value="3">3 轮</option>
+                <option value="1">1 次（单次检索）</option>
+                <option value="2">2 次</option>
+                <option value="3">3 次</option>
               </select>
             </label>
 
@@ -328,8 +328,12 @@ export default function App() {
           <section>
             <h2>关于</h2>
             <p className="hint">
-              AISearch v0.1.0 · Phase 11。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
+              AISearch v0.1.0 · Phase 12。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
               DeepSeek 搜索（可选）/ Pexels（可选）。
+            </p>
+            <p className="hint">
+              AI 采用工具调用循环：模型自主调用 search / use_materials / recall_memory /
+              propose_followups，系统执行并回填结果，最终一次返回回答与卡片。
             </p>
             <p className="hint">
               不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。

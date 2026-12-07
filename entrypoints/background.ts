@@ -1,6 +1,6 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import type { MessageResponse, ExtensionMessage } from '../shared/messaging';
-import { getSettings } from '../shared/storage';
+import { getSettings, type Settings } from '../shared/storage';
 import {
   addMemory,
   getMemory,
@@ -21,6 +21,8 @@ import { summarizeMemory } from '../core/memory/summarize';
 import { reflectProfile } from '../core/memory/reflect';
 import { answerQuestion } from '../core/answer/generate';
 import { searchByIntent } from '../core/search/registry';
+import { runAgent, type AgentResult } from '../core/agent/run';
+import { classifyByRules } from '../core/intent/rules';
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -38,6 +40,9 @@ export default defineBackground(() => {
 
 async function handleMessage(message: ExtensionMessage): Promise<MessageResponse<unknown>> {
   switch (message?.type) {
+    case 'agent': {
+      return { ok: true, data: await handleAgent(message) };
+    }
     case 'classify': {
       return { ok: true, data: await handleClassify(message.query, message.sessionId) };
     }
@@ -240,6 +245,105 @@ async function handleClassify(query: string, sessionId?: string) {
   return {
     ...result,
     contextQueries: candidates.map((record) => record.effectiveQuery.trim()),
+    memoryRecorded,
+  };
+}
+
+async function handleAgent(
+  message: Extract<ExtensionMessage, { type: 'agent' }>,
+): Promise<AgentResult> {
+  const settings = await getSettings();
+  const llmReady =
+    settings.provider !== 'off' && settings.apiKey && settings.baseUrl && settings.model;
+  const isDemo = /^demo$/i.test(message.query.trim());
+  if (!llmReady || isDemo) return runFallbackAgent(settings, message);
+
+  try {
+    const [profile, records, sessionMaterials] = await Promise.all([
+      settings.memoryEnabled ? getMemoryProfile() : Promise.resolve(''),
+      settings.memoryEnabled ? getMemory() : Promise.resolve([]),
+      message.sessionId ? getSessionMaterials(message.sessionId) : Promise.resolve([]),
+    ]);
+    const maxSearches = Math.max(
+      1,
+      Math.min(3, settings.multiSearchEnabled === false ? 1 : settings.searchMaxRounds || 1),
+    );
+    const maxPerSearch = Math.max(3, Math.min(15, settings.searchMaxPerRound || 10));
+
+    const { result, touchedMemoryTimestamps } = await runAgent(settings, {
+      query: message.query,
+      history: message.history ?? [],
+      profile,
+      memories: records,
+      materials: sessionMaterials
+        .slice(0, 6)
+        .map((stored, index) => ({ id: index + 1, item: stored.item })),
+      contextWindow: settings.contextWindow,
+      materialAffinity: settings.materialAffinity ?? 50,
+      maxSearches,
+      maxPerSearch,
+      maxTotalItems: 40,
+    });
+
+    if (touchedMemoryTimestamps.length > 0) {
+      await touchMemories(touchedMemoryTimestamps);
+    }
+    if (settings.memoryEnabled && result.searched) {
+      const created = await addMemory({
+        query: message.query,
+        effectiveQuery: result.effectiveQuery,
+        intent: result.intent,
+        timestamp: Date.now(),
+      });
+      result.memoryRecorded = true;
+      console.info('[AISearch] agent 搜索已记入记忆:', { query: message.query, created });
+    }
+    return result;
+  } catch (error) {
+    console.warn('[AISearch] AI agent 运行失败，回退普通检索:', error);
+    const fallback = await runFallbackAgent(settings, message);
+    if (fallback.searched) {
+      fallback.searchErrors = [
+        ...fallback.searchErrors,
+        { backend: 'AI', message: 'AI 处理失败，已回退普通检索' },
+      ];
+    }
+    return fallback;
+  }
+}
+
+/** 无 LLM / demo / agent 失败时的规则检索兜底 */
+async function runFallbackAgent(
+  settings: Settings,
+  message: Extract<ExtensionMessage, { type: 'agent' }>,
+): Promise<AgentResult> {
+  const ruleResult = classifyByRules(message.query);
+  const needsSearch = ruleResult.needsSearch !== false;
+  let items: ContentItem[] = [];
+  let searchErrors: SearchResult['errors'] = [];
+  let memoryRecorded = false;
+
+  if (needsSearch) {
+    const search = await searchByIntent(message.query, ruleResult.intent);
+    items = search.items;
+    searchErrors = search.errors;
+    if (settings.memoryEnabled && !/^demo$/i.test(message.query.trim())) {
+      await addMemory({
+        query: message.query,
+        effectiveQuery: message.query,
+        intent: ruleResult.intent,
+        timestamp: Date.now(),
+      });
+      memoryRecorded = true;
+    }
+  }
+
+  return {
+    intent: ruleResult.intent,
+    effectiveQuery: message.query,
+    searched: needsSearch,
+    items,
+    searchErrors,
     memoryRecorded,
   };
 }

@@ -8,6 +8,7 @@
 - 对话历史：像 DeepSeek 网页端一样按对话归档（左上「历史」抽屉，按今天/昨天/更早分组，可恢复/删除，`?session=` 刷新恢复）；「新对话」一键开启新会话
 - 多轮检索：AI 按需求复杂度自主规划 1-3 个子查询并决定每轮保留条数，结果覆盖不足时自动补一轮 fallback 查询，去重拼接后统一渲染；设置页可限制总开关 / 最多轮数 / 每轮条数（规则模式下保持单次检索）
 - DeepSeek 联网搜索：接入 DeepSeek 官方 Search API 作为文章源（设置 → 数据源可开关，约 0.005 元/次），与 Bing 并行检索、按 URL 去重合并，摘要更完整
+- Agent 工具循环（MCP 式）：配置 LLM 后，系统只向模型提供一套工具——`search`（检索文章/图片/视频，可多次）、`use_materials`（选用拖入的资料，图片以多模态块附上）、`recall_memory`（回忆搜索记忆）、`propose_followups`（追问建议）；模型自主规划调用顺序与参数，后台执行并通过 tool result 回填，最终回答与结果卡片一次返回。未配置 LLM 或调用失败时自动回退规则检索
 - 文章：标题 + 摘要卡片（阅读模式/PDF 视图在后续阶段）
 - 图片：画廊式网格
 - 视频：页内直接播放（B站官方播放器嵌入）
@@ -47,6 +48,7 @@ AISearch/
 ├── entrypoints/          # Chrome 入口：background / popup / results / options
 ├── core/
 │   ├── types.ts          # 契约：Intent / ContentItem / SearchResult
+│   ├── agent/            # 工具调用循环：工具 schema、执行器、系统提示词、结果组装
 │   ├── intent/           # 意图识别：LLM + 记忆 prompt 组装 + zod 校验 + 规则兜底
 │   ├── memory/           # 记忆反思：用户关注摘要生成
 │   ├── llm/              # OpenAI 兼容 chat 公共封装
@@ -77,7 +79,8 @@ AISearch/
 - [x] Phase 9：资料关联滑杆 + 中栏内嵌网页查看器（返回键）
 - [x] Phase 10：多轮检索（AI 规划子查询 + 覆盖不足补 fallback + 设置上限）
 - [x] Phase 11：DeepSeek 联网搜索源 + 回答附件聊天原生嵌入（去掉资料库话术）
-- [ ] Phase 12：候选见 [docs/开发日志.md](docs/开发日志.md)（阅读模式、site/download 来源、更多检索后端）
+- [x] Phase 12：单循环工具调用 Agent（search / use_materials / recall_memory / propose_followups）
+- [ ] Phase 13：候选见 [docs/开发日志.md](docs/开发日志.md)（阅读模式、site/download 来源、更多检索后端）
 
 ## 技术约束
 

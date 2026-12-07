@@ -2,6 +2,12 @@ import { browser } from 'wxt/browser';
 import type { ContentItem, Intent, IntentResult, SearchResult } from '../core/types';
 
 export type ExtensionMessage =
+  | {
+      type: 'agent';
+      query: string;
+      sessionId?: string;
+      history?: { query: string; answer: string }[];
+    }
   | { type: 'classify'; query: string; sessionId?: string }
   | { type: 'search'; query: string; effectiveQuery: string; intent: Intent }
   | {
