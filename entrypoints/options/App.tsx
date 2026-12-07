@@ -92,7 +92,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="side-foot">v0.1.0 · Phase 2.1</div>
+        <div className="side-foot">v0.1.0 · Phase 11</div>
       </aside>
 
       <main className="content">
@@ -218,7 +218,7 @@ export default function App() {
               />
             </label>
             <p className="hint">
-              0 = 完全不引用资料库；数值越高，回答越容易参考资料（最多 3 条）。默认 50 =
+              0 = 完全不引用拖入的资料；数值越高，回答越容易用上资料（最多 3 条）。默认 50 =
               仅在相关问题/明确指代时引用。
             </p>
 
@@ -291,6 +291,21 @@ export default function App() {
               </select>
             </label>
 
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={settings.deepseekSearchEnabled}
+                onChange={(event) =>
+                  setSettings({ ...settings, deepseekSearchEnabled: event.target.checked })
+                }
+              />
+              使用 DeepSeek 联网搜索（仅 DeepSeek 服务商生效）
+            </label>
+            <p className="hint">
+              启用后文章意图会同时调用 DeepSeek 官方搜索接口（约 0.005 元/次，按查询计费），
+              与 Bing 结果去重合并，摘要与正文质量更高。
+            </p>
+
             <label>
               Pexels API Key（可选）
               <input
@@ -312,7 +327,10 @@ export default function App() {
         {tab === 'about' && (
           <section>
             <h2>关于</h2>
-            <p className="hint">AISearch v0.1.0 · Phase 2.1。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩。</p>
+            <p className="hint">
+              AISearch v0.1.0 · Phase 11。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
+              DeepSeek 搜索（可选）/ Pexels（可选）。
+            </p>
             <p className="hint">
               不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。
             </p>

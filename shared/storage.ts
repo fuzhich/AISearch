@@ -18,6 +18,8 @@ export interface Settings {
   searchMaxRounds: number;
   /** 每轮最多保留条数（3-15） */
   searchMaxPerRound: number;
+  /** 是否使用 DeepSeek 联网搜索（独立 Search API，仅 DeepSeek 服务商生效） */
+  deepseekSearchEnabled: boolean;
 }
 
 export interface ProviderPreset {
@@ -67,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   multiSearchEnabled: true,
   searchMaxRounds: 3,
   searchMaxPerRound: 10,
+  deepseekSearchEnabled: true,
 };
 
 export async function getSettings(): Promise<Settings> {

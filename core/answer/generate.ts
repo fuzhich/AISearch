@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ArticleItem, ContentItem } from '../types';
 import type { Settings } from '../../shared/storage';
-import { chatCompletion, type ChatMessage } from '../llm/chat';
+import { chatCompletion, type ChatContentPart, type ChatMessage } from '../llm/chat';
 import { stripCodeFence } from '../intent/schema';
 
 export interface AnswerSource {
@@ -43,13 +43,14 @@ export interface AnswerResult {
 const MAX_HISTORY_TURNS = 3;
 const MAX_HISTORY_ANSWER_CHARS = 320;
 const MAX_MATERIAL_EXCERPT_CHARS = 200;
+const MAX_MATERIAL_IMAGES = 3;
 
-const ANSWER_SYSTEM_PROMPT = `你是 AISearch 的 AI 搜索助手。回答时可以综合使用：用户选中的资料（可能附带图片）、最近的对话历史、本次搜索结果。
+const ANSWER_SYSTEM_PROMPT = `你是 AISearch 的 AI 搜索助手，在浏览器扩展的对话页里和用户聊天。用户消息可能附带图片或文字片段，它们就是对话内容本身的一部分，像聊天里直接发图、贴笔记一样自然理解即可。
 要求：
-1. 只使用给定材料中的信息；信息不足时直接说明（如"根据现有来源，暂无法确认…"），绝不编造。
-2. 资料使用要克制：只有本次消息确实附带了资料、且问题与资料直接相关时才使用资料。如果本次没有附带任何资料，绝不要提及资料库或资料内容；如果附带了资料但问题与它无关，也忽略它，不要为了"用上资料"而强行关联。
-3. 如果消息中附带了资料图片，请结合图片内容识别与回答（如识别图中的人物、作品、物体）；无法查看图片时如实说明，不要猜测。用户指代资料（"这个""这张""他是谁"）时，必须基于资料回答，并说明内容来自资料库。
-4. 引用本次搜索结果时用方括号编号标注，如 [1]、[2][3]；引用用户选中的资料时用「资料库：标题」标注。历史消息里出现的编号引用已失效，不要复用。
+1. 只使用本次对话中实际出现的信息（附带的图片、文字片段、对话历史、检索来源）；信息不足时直接说明（如"根据现有信息，暂无法确认…"），绝不编造。
+2. 不要提及"资料库""收藏""系统提供的资料"等字样，也不要说明内容"来自资料库"——把附带内容当成对话里自然而然的东西，直接回答问题。
+3. 用户消息附带图片时，直接看图作答（识别人物、作品、物体、场景等）；无法查看图片时如实说明，不要猜测。
+4. 引用本次检索来源时用方括号编号标注，如 [1]、[2][3]；历史消息里出现的编号引用已失效，不要复用。使用用户附带的图片或文字片段时不需要标注任何来源。
 5. 中文回答，120-220 字，最多 3 个短段落，不要使用 Markdown 标题或列表符号。
 6. 基于问题与回答，给出 2-3 个用户可能继续追问的简短问题（每条不超过 18 字）。
 只输出 JSON：{"answer":"回答正文","followUps":["问题1","问题2"],"confidence":0到1的小数}。不要在 JSON 前后输出任何其他文字；如果无法输出 JSON，就只输出纯文本答案，绝不能同时输出文本和 JSON。`;
@@ -74,16 +75,21 @@ export function buildSources(items: ContentItem[], limit = 6): AnswerSource[] {
     }));
 }
 
-/** 把用户拖入聊天的资料整理成一条稳定的上下文消息（利于前缀缓存） */
-export function buildMaterialsMessage(materials: AnswerMaterial[]): string {
-  const lines = materials.map((material, index) => {
-    const parts = [`资料${index + 1}：${material.title}`, `来源：${material.source}`];
+/** 非图片资料整理成对话里的附件说明（不含"资料库"话术） */
+export function buildMaterialsText(materials: AnswerMaterial[]): string {
+  const lines = materials.map((material) => {
     const excerpt = material.excerpt?.trim();
-    if (excerpt) parts.push(`摘要：${excerpt.slice(0, MAX_MATERIAL_EXCERPT_CHARS)}`);
-    parts.push(`链接：${material.url}`);
-    return parts.join('｜');
+    return excerpt
+      ? `- ${material.title}（${material.source}）：${excerpt.slice(0, MAX_MATERIAL_EXCERPT_CHARS)}`
+      : `- ${material.title}（${material.source}）`;
   });
-  return `以下资料与本次问题相关（已由检索从用户资料库中筛选）；仅在回答确实需要时引用，无关内容不要提及：\n${lines.join('\n')}`;
+  return `用户附上了以下文字片段：\n${lines.join('\n')}`;
+}
+
+function materialImageUrl(material: AnswerMaterial): string | null {
+  return typeof material.imageUrl === 'string' && /^https?:\/\//.test(material.imageUrl)
+    ? material.imageUrl
+    : null;
 }
 
 export function buildAnswerPrompt(query: string, sources: AnswerSource[], profile = ''): string {
@@ -93,7 +99,37 @@ export function buildAnswerPrompt(query: string, sources: AnswerSource[], profil
   const profileText = profile.trim()
     ? `用户长期关注（仅用于理解语境，不要编造无关内容）：\n${profile.trim()}\n\n`
     : '';
-  return `${profileText}用户问题：${query}\n\n本次搜索结果：\n${sourceText || '（本次没有进行网络搜索。请基于用户资料、对话历史与常识简洁回答；不要编造具体数据或来源编号）'}`;
+  return `${profileText}用户问题：${query}\n\n本次搜索结果：\n${sourceText || '（本次没有进行网络搜索。请基于对话内容与常识简洁回答；不要编造具体数据或来源编号）'}`;
+}
+
+/** 把附件与当前问题合并成同一条用户消息：图片与问题交错出现，贴近聊天原生体验 */
+export function buildUserMessage(
+  query: string,
+  sources: AnswerSource[],
+  materials: AnswerMaterial[],
+  profile = '',
+  includeImages = true,
+): string | ChatContentPart[] {
+  const imageMaterials = includeImages
+    ? materials.filter((material) => materialImageUrl(material)).slice(0, MAX_MATERIAL_IMAGES)
+    : [];
+  const attached = new Set(imageMaterials);
+  const textMaterials = materials.filter((material) => !attached.has(material));
+  const textBlock = textMaterials.length > 0 ? buildMaterialsText(textMaterials) : '';
+  const promptText = buildAnswerPrompt(query, sources, profile);
+
+  if (imageMaterials.length === 0) {
+    return textBlock ? `${textBlock}\n\n${promptText}` : promptText;
+  }
+
+  const parts: ChatContentPart[] = [];
+  for (const material of imageMaterials) {
+    parts.push({ type: 'text', text: `用户附了图片「${material.title}」（${material.source}）：` });
+    parts.push({ type: 'image_url', image_url: { url: materialImageUrl(material)! } });
+  }
+  if (textBlock) parts.push({ type: 'text', text: textBlock });
+  parts.push({ type: 'text', text: promptText });
+  return parts;
 }
 
 function parseAnswerEnvelope(text: string): { answer: string; followUps: string[] } | null {
@@ -179,50 +215,31 @@ export async function answerQuestion(
   const materials = (options.materials ?? []).slice(0, 6);
   const history = (options.history ?? []).slice(-MAX_HISTORY_TURNS);
   const sources = buildSources(items);
-  const materialsText = buildMaterialsMessage(materials);
-  const materialImages = materials
-    .map((material) => material.imageUrl)
-    .filter((url): url is string => typeof url === 'string' && /^https?:\/\//.test(url))
-    .slice(0, 2);
+  const hasImages = materials.some((material) => materialImageUrl(material) !== null);
 
   function buildMessages(includeImages: boolean): ChatMessage[] {
     const messages: ChatMessage[] = [{ role: 'system', content: ANSWER_SYSTEM_PROMPT }];
 
-    if (materials.length > 0) {
-      if (includeImages && materialImages.length > 0) {
-        messages.push({
-          role: 'user',
-          content: [
-            {
-              type: 'text',
-              text: `${materialsText}\n\n（资料库附带了图片，请结合图片内容回答；如果无法查看图片，请如实说明。）`,
-            },
-            ...materialImages.map((url) => ({ type: 'image_url' as const, image_url: { url } })),
-          ],
-        });
-      } else {
-        messages.push({ role: 'user', content: materialsText });
-      }
-      messages.push({ role: 'assistant', content: '好的，我会在回答时优先参考这些资料。' });
-    }
-
     for (const turn of history) {
-      messages.push({ role: 'user', content: `（历史提问）${turn.query}` });
+      messages.push({ role: 'user', content: turn.query });
       messages.push({
         role: 'assistant',
-        content: `（历史回答）${turn.answer.replace(/\[\d+\]/g, '').slice(0, MAX_HISTORY_ANSWER_CHARS)}`,
+        content: turn.answer.replace(/\[\d+\]/g, '').slice(0, MAX_HISTORY_ANSWER_CHARS),
       });
     }
 
-    messages.push({ role: 'user', content: buildAnswerPrompt(query, sources, options.profile ?? '') });
+    messages.push({
+      role: 'user',
+      content: buildUserMessage(query, sources, materials, options.profile ?? '', includeImages),
+    });
     return messages;
   }
 
   let content: string;
   try {
-    content = await chatCompletion(settings, buildMessages(materialImages.length > 0), 800);
+    content = await chatCompletion(settings, buildMessages(hasImages), 800);
   } catch (error) {
-    if (materialImages.length === 0) throw error;
+    if (!hasImages) throw error;
     console.warn('[AISearch] 图片输入失败，回退纯文本回答:', error);
     content = await chatCompletion(settings, buildMessages(false), 800);
   }

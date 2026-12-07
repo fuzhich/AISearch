@@ -24,7 +24,7 @@ export function VideoCard({
         event.preventDefault();
         onOpen();
       }}
-      title="点击在中间栏打开，拖动可收藏到资料库"
+      title="点击在中间栏打开，拖动可加入对话"
     >
       <div className="video-frame">
         {playing && item.videoUrl ? (

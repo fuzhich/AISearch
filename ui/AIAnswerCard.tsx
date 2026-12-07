@@ -80,9 +80,9 @@ export function AIAnswerCard({
         <span className="ai-spark">✨</span> AI 回答
         <span className="ai-sources-badge">
           {result.sources.length > 0
-            ? `基于 ${result.sources.length} 个来源${result.materialsUsed > 0 ? ` + ${result.materialsUsed} 条资料` : ''}`
+            ? `基于 ${result.sources.length} 个来源${result.materialsUsed > 0 ? ` + ${result.materialsUsed} 条附件` : ''}`
             : result.materialsUsed > 0
-              ? `基于 ${result.materialsUsed} 条资料`
+              ? `结合了 ${result.materialsUsed} 条附件`
               : 'AI 直接回答'}
         </span>
         {!done && <span className="ai-typing">生成中…</span>}
@@ -113,7 +113,7 @@ export function AIAnswerCard({
       </p>
 
       {done && result.materialTitles.length > 0 && (
-        <div className="ai-materials">参考资料：{result.materialTitles.join('、')}</div>
+        <div className="ai-materials">参考附件：{result.materialTitles.join('、')}</div>
       )}
 
       {done && result.followUps.length > 0 && (

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAnswerPrompt,
-  buildMaterialsMessage,
+  buildMaterialsText,
   buildSources,
+  buildUserMessage,
   parseAnswerText,
 } from '../core/answer/generate';
+import type { ChatContentPart } from '../core/llm/chat';
 import type { ContentItem } from '../core/types';
 
 const items: ContentItem[] = [
@@ -71,9 +73,9 @@ describe('buildAnswerPrompt', () => {
   });
 });
 
-describe('buildMaterialsMessage', () => {
-  it('包含资料编号、标题、来源与摘要', () => {
-    const message = buildMaterialsMessage([
+describe('buildMaterialsText', () => {
+  it('包含标题、来源与摘要，不出现资料库话术', () => {
+    const message = buildMaterialsText([
       {
         title: '黑洞_百科',
         source: 'Bing',
@@ -82,10 +84,69 @@ describe('buildMaterialsMessage', () => {
       },
       { title: '黑洞的形成', source: 'Bing', url: 'https://example.com/2' },
     ]);
-    expect(message).toContain('资料1：黑洞_百科');
-    expect(message).toContain('来源：Bing');
-    expect(message).toContain('摘要：黑洞是时空曲率极大的天体');
-    expect(message).toContain('资料2：黑洞的形成');
+    expect(message).toContain('用户附上了以下文字片段');
+    expect(message).toContain('- 黑洞_百科（Bing）：黑洞是时空曲率极大的天体');
+    expect(message).toContain('- 黑洞的形成（Bing）');
+    expect(message).not.toContain('资料库');
+  });
+});
+
+describe('buildUserMessage', () => {
+  it('图片与问题嵌入同一条用户消息，且无需资料库前言', () => {
+    const content = buildUserMessage('这个是谁', [], [
+      {
+        title: '五条悟',
+        source: 'Bing 图片',
+        url: 'https://example.com/i',
+        imageUrl: 'https://example.com/i.jpg',
+      },
+    ]);
+    expect(Array.isArray(content)).toBe(true);
+    const parts = content as ChatContentPart[];
+    expect(parts.some((part) => part.type === 'image_url')).toBe(true);
+    const last = parts[parts.length - 1]!;
+    expect(last.type).toBe('text');
+    expect((last as { type: 'text'; text: string }).text).toContain('用户问题：这个是谁');
+    const text = parts
+      .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
+      .map((part) => part.text)
+      .join('\n');
+    expect(text).toContain('用户附了图片「五条悟」');
+    expect(text).not.toContain('资料库');
+  });
+
+  it('纯文字资料合并为附件说明', () => {
+    const content = buildUserMessage('黑洞是什么', [], [
+      {
+        title: '黑洞笔记',
+        source: '手动收藏',
+        url: 'https://example.com/n',
+        excerpt: '视界半径越大…',
+      },
+    ]);
+    expect(typeof content).toBe('string');
+    expect(content as string).toContain('用户附上了以下文字片段');
+    expect(content as string).toContain('黑洞笔记');
+    expect(content as string).toContain('用户问题：黑洞是什么');
+  });
+
+  it('回退纯文本时图片资料转文字说明', () => {
+    const content = buildUserMessage(
+      '这个是谁',
+      [],
+      [
+        {
+          title: '五条悟',
+          source: 'Bing 图片',
+          url: 'https://example.com/i',
+          imageUrl: 'https://example.com/i.jpg',
+        },
+      ],
+      '',
+      false,
+    );
+    expect(typeof content).toBe('string');
+    expect(content as string).toContain('五条悟');
   });
 });
 
