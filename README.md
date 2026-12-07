@@ -32,6 +32,13 @@
 | Morphic | 生成式 UI 渲染 | 借鉴其"意图 → JSON → 组件渲染"范式 |
 | SearXNG | 多引擎聚合检索 | 可作为检索后端，本项目补上意图路由与统一消费层 |
 
+## 安装（v0.1.0 发布包）
+
+1. 下载 [v0.1.0 Release](https://github.com/fuzhich/AISearch/releases/tag/v0.1.0) 中的 `aisearch-0.1.0-chrome.zip` 并解压
+2. Chrome 打开 `chrome://extensions`，开启右上角「开发者模式」
+3. 点「加载已解压的扩展程序」，选择解压后的目录
+4. 点击工具栏图标使用；在扩展「设置」中选择 LLM 服务商并填入 API Key（可选，不配置则使用规则识别）
+
 ## 开发
 
 技术栈：WXT (MV3) + React + TypeScript + zod + linkedom；测试 Vitest。
