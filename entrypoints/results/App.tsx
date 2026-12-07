@@ -18,6 +18,15 @@ import {
   type StoredMaterial,
 } from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
+import {
+  deleteSession,
+  getSession,
+  getSessions,
+  groupSessionsByDay,
+  upsertSession,
+  type ChatSession,
+  type SessionTurn,
+} from '../../shared/history';
 import { readDroppedItem } from '../../ui/drag';
 import { AIAnswerCard } from '../../ui/AIAnswerCard';
 import { ArticleCard } from '../../ui/ArticleCard';
@@ -57,6 +66,9 @@ export default function App() {
   const [panel, setPanel] = useState<Panel>(initialPanel);
   const [dropActive, setDropActive] = useState(false);
   const [toast, setToast] = useState('');
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [currentSessionId, setCurrentSessionId] = useState<string | null>(null);
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
   const turnRefs = useRef(new Map<number, HTMLDivElement>());
@@ -66,13 +78,68 @@ export default function App() {
   const dragDepth = useRef(0);
   const doneScrolledRef = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
+  const sessionIdRef = useRef<string | null>(null);
+  const saveTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
-    if (initialQuery) void ask(initialQuery);
+    void (async () => {
+      setSessions(await getSessions());
+      const sessionParam = initialParams.get('session');
+      if (sessionParam) {
+        const session = await getSession(sessionParam);
+        if (session) {
+          loadSessionData(session);
+          return;
+        }
+      }
+      if (initialQuery) void ask(initialQuery);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const sessionId = sessionIdRef.current;
+    if (!sessionId || turns.length === 0) return;
+
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      void (async () => {
+        const existing = await getSession(sessionId);
+        const snapshots: SessionTurn[] = turns
+          .filter((turn) => turn.status !== 'loading')
+          .map((turn) => ({
+            id: turn.id,
+            query: turn.query,
+            createdAt: turn.createdAt,
+            effectiveQuery: turn.effectiveQuery,
+            status: turn.status as 'done' | 'error',
+            error: turn.error,
+            intent: turn.intent?.intent,
+            items: turn.query.toLowerCase() === 'demo' ? [] : turn.items?.slice(0, 8),
+            searchErrors: turn.searchErrors,
+            searched: turn.searched,
+            answer: turn.answer,
+          }));
+        if (snapshots.length === 0) return;
+
+        const session: ChatSession = {
+          id: sessionId,
+          title: (turns[0]?.query ?? '未命名对话').slice(0, 30),
+          createdAt: existing?.createdAt ?? turns[0]?.createdAt ?? Date.now(),
+          updatedAt: Date.now(),
+          turns: snapshots,
+        };
+        setSessions(await upsertSession(session));
+      })();
+    }, 400);
+
+    return () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turns]);
 
   useEffect(() => {
     void getMaterials().then(setMaterials);
@@ -131,8 +198,15 @@ export default function App() {
 
     setInput('');
     inputRef.current?.focus();
+    let sessionId = sessionIdRef.current;
+    if (!sessionId) {
+      sessionId = crypto.randomUUID();
+      sessionIdRef.current = sessionId;
+      setCurrentSessionId(sessionId);
+    }
     const url = new URL(location.href);
     url.searchParams.set('q', query);
+    url.searchParams.set('session', sessionId);
     history.replaceState(null, '', url.toString());
 
     const id = ++turnSeq.current;
@@ -217,6 +291,62 @@ export default function App() {
     history.replaceState(null, '', url.toString());
   }
 
+  function restoreTurn(snapshot: SessionTurn): Turn {
+    return {
+      id: snapshot.id,
+      query: snapshot.query,
+      createdAt: snapshot.createdAt,
+      effectiveQuery: snapshot.effectiveQuery,
+      status: snapshot.status,
+      error: snapshot.error,
+      intent: snapshot.intent
+        ? { intent: snapshot.intent, confidence: 1, source: 'rule' }
+        : undefined,
+      items: snapshot.items,
+      searchErrors: snapshot.searchErrors,
+      searched: snapshot.searched,
+      answer: snapshot.answer,
+      answerLoading: false,
+    };
+  }
+
+  function loadSessionData(session: ChatSession) {
+    sessionIdRef.current = session.id;
+    setCurrentSessionId(session.id);
+    setTurns(session.turns.map(restoreTurn));
+    setInput('');
+    const url = new URL(location.href);
+    url.searchParams.set('session', session.id);
+    url.searchParams.delete('q');
+    history.replaceState(null, '', url.toString());
+  }
+
+  function newChat() {
+    sessionIdRef.current = null;
+    setCurrentSessionId(null);
+    setTurns([]);
+    setInput('');
+    setHistoryOpen(false);
+    const url = new URL(location.href);
+    url.searchParams.delete('q');
+    url.searchParams.delete('session');
+    history.replaceState(null, '', url.toString());
+    inputRef.current?.focus();
+  }
+
+  async function openHistory() {
+    setSessions(await getSessions());
+    setHistoryOpen((open) => !open);
+  }
+
+  async function removeSession(id: string) {
+    if (!window.confirm('删除这个对话？')) return;
+    setSessions(await deleteSession(id));
+    if (sessionIdRef.current === id) {
+      newChat();
+    }
+  }
+
   function focusTurn(id: number) {
     const element = turnRefs.current.get(id);
     if (!element) return;
@@ -297,6 +427,16 @@ export default function App() {
         <header className="topbar">
           <span className="brand">AISearch</span>
           <div className="top-actions">
+            <button type="button" className="link" onClick={newChat}>
+              新对话
+            </button>
+            <button
+              type="button"
+              className={`link ${historyOpen ? 'active' : ''}`}
+              onClick={() => void openHistory()}
+            >
+              历史
+            </button>
             <button
               type="button"
               className={`link ${panel === 'settings' ? 'active' : ''}`}
@@ -450,6 +590,58 @@ export default function App() {
 
       {toast && <div className="chat-toast">{toast}</div>}
 
+      {historyOpen && (
+        <>
+          <div className="history-backdrop" onClick={() => setHistoryOpen(false)} />
+          <aside className="history-drawer">
+            <div className="history-head">
+              <button type="button" className="new-chat-btn" onClick={newChat}>
+                ＋ 新建对话
+              </button>
+              <button type="button" className="pane-close" onClick={() => setHistoryOpen(false)}>
+                ✕
+              </button>
+            </div>
+            <div className="history-list">
+              {sessions.length === 0 && <div className="history-empty">还没有历史对话</div>}
+              {groupSessionsByDay(sessions).map((group) => (
+                <div key={group.label} className="history-group">
+                  <div className="history-group-label">{group.label}</div>
+                  {group.sessions.map((session) => (
+                    <div
+                      key={session.id}
+                      className={`history-item ${session.id === currentSessionId ? 'active' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        className="history-open"
+                        onClick={() => {
+                          loadSessionData(session);
+                          setHistoryOpen(false);
+                        }}
+                      >
+                        <span className="history-title">{session.title}</span>
+                        <span className="history-meta">
+                          {session.turns.length} 条 · {formatHistoryTime(session.updatedAt)}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="history-delete"
+                        title="删除对话"
+                        onClick={() => void removeSession(session.id)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </aside>
+        </>
+      )}
+
       {panel === 'settings' && (
         <aside className="side-pane">
           <div className="pane-head">
@@ -533,6 +725,15 @@ function ResultSections({ items, intent, turnId }: { items: ContentItem[]; inten
       ))}
     </>
   );
+}
+
+function formatHistoryTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${month}/${day} ${hours}:${minutes}`;
 }
 
 function renderCard(item: ContentItem, turnId: number) {
