@@ -64,6 +64,7 @@ export default function App() {
   const chatRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLElement>(null);
   const dragDepth = useRef(0);
+  const doneScrolledRef = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
@@ -96,8 +97,23 @@ export default function App() {
   useEffect(() => {
     if (turns.length === 0 && materials.length === 0) return;
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: 'smooth' });
-    centerRef.current?.scrollTo({ top: centerRef.current.scrollHeight, behavior: 'smooth' });
   }, [turns, materials]);
+
+  useEffect(() => {
+    const latest = turns[turns.length - 1];
+    if (!latest) return;
+    if (latest.status === 'loading') {
+      centerRef.current?.scrollTo({ top: centerRef.current.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+    if (latest.status === 'done' && doneScrolledRef.current !== latest.id) {
+      doneScrolledRef.current = latest.id;
+      const element = turnRefs.current.get(latest.id);
+      requestAnimationFrame(() => {
+        element?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [turns]);
 
   function showToast(message: string) {
     setToast(message);
@@ -312,7 +328,7 @@ export default function App() {
                     </div>
                     <div className="chat-line left">
                       <div className="ai-bubble receipt">
-                        已收下资料「{event.material.item.title}」
+                        已收下资料「{event.material.item.title}」，后续提问会立即参考它
                       </div>
                     </div>
                   </Fragment>

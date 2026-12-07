@@ -80,6 +80,15 @@
 .ai-cite:hover:not(:disabled) { background: #dbeafe; }
 .ai-cite:disabled { color: #94a3b8; background: #f1f5f9; cursor: default; }
 
+.ai-materials {
+  margin-top: 8px;
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.6;
+  border-left: 2px solid #c7d2fe;
+  padding-left: 8px;
+}
+
 .ai-followups {
   display: flex;
   flex-wrap: wrap;

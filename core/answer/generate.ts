@@ -37,6 +37,7 @@ export interface AnswerResult {
   followUps: string[];
   sources: { index: number; title: string; url: string; source: string }[];
   materialsUsed: number;
+  materialTitles: string[];
 }
 
 const MAX_HISTORY_TURNS = 3;
@@ -47,6 +48,7 @@ const ANSWER_SYSTEM_PROMPT = `你是 AISearch 的 AI 搜索助手。回答时可
 要求：
 1. 只使用给定材料中的信息；信息不足时直接说明（如"根据现有来源，暂无法确认…"），绝不编造。
 2. 如果消息中附带了资料图片，请结合图片内容识别与回答（如识别图中的人物、作品、物体）；无法查看图片时如实说明，不要猜测。
+   如果用户的问题在指代资料（如"这个""这张""他是谁"）或与资料密切相关，必须基于资料回答，并在回答中说明内容来自资料库。
 3. 引用本次搜索结果时用方括号编号标注，如 [1]、[2][3]；引用用户选中的资料时用「资料库：标题」标注。历史消息里出现的编号引用已失效，不要复用。
 4. 中文回答，120-220 字，最多 3 个短段落，不要使用 Markdown 标题或列表符号。
 5. 基于问题与回答，给出 2-3 个用户可能继续追问的简短问题（每条不超过 18 字）。
@@ -175,5 +177,6 @@ export async function answerQuestion(
     followUps,
     sources: sources.map(({ index, title, url, source }) => ({ index, title, url, source })),
     materialsUsed: materials.length,
+    materialTitles: materials.map((material) => material.title),
   };
 }

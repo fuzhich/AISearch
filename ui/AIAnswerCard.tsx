@@ -112,6 +112,10 @@ export function AIAnswerCard({
         {!done && <span className="ai-cursor">▍</span>}
       </p>
 
+      {done && result.materialTitles.length > 0 && (
+        <div className="ai-materials">参考资料：{result.materialTitles.join('、')}</div>
+      )}
+
       {done && result.followUps.length > 0 && (
         <div className="ai-followups">
           <span className="ai-follow-label">继续追问</span>
