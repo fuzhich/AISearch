@@ -19,6 +19,8 @@ export interface IntentResult {
   rewrittenQuery?: string;
   /** 是否承接了历史搜索上下文（LLM 模式） */
   usedContext?: boolean;
+  /** 本次识别可用的上下文查询（旧→新），用于 UI 展示 */
+  contextQueries?: string[];
 }
 
 interface BaseItem {

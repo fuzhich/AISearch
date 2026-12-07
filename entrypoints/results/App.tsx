@@ -19,6 +19,7 @@ export default function App() {
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState('');
   const [memoryCleared, setMemoryCleared] = useState(false);
+  const [showContext, setShowContext] = useState(false);
 
   useEffect(() => {
     if (!query) {
@@ -35,6 +36,7 @@ export default function App() {
     setError('');
     setIntentResult(null);
     setSearchResult(null);
+    setShowContext(false);
 
     const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query: q });
     if (!classifyResponse.ok) {
@@ -71,7 +73,16 @@ export default function App() {
     location.href = url.toString();
   }
 
+  function openMemory() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/memory.html') });
+  }
+
+  function openOptions() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/options.html') });
+  }
+
   const sections = intentResult && searchResult ? buildSections(intentResult.intent, searchResult.items) : [];
+  const contextQueries = intentResult?.contextQueries ?? [];
 
   return (
     <div className="page">
@@ -87,11 +98,10 @@ export default function App() {
             搜索
           </button>
         </form>
-        <button
-          type="button"
-          className="link"
-          onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/options.html') })}
-        >
+        <button type="button" className="link" onClick={openMemory}>
+          记忆
+        </button>
+        <button type="button" className="link" onClick={openOptions}>
           设置
         </button>
       </header>
@@ -105,7 +115,14 @@ export default function App() {
               {intentResult.source === 'llm' ? 'LLM 识别' : '规则识别'}
             </span>
             {intentResult.usedContext && intentResult.rewrittenQuery && (
-              <span className="context-rewrite">已结合上文：「{intentResult.rewrittenQuery}」</span>
+              <button
+                type="button"
+                className="context-rewrite"
+                onClick={() => setShowContext((prev) => !prev)}
+                title="查看本次使用的上下文"
+              >
+                已结合上文：「{intentResult.rewrittenQuery}」{showContext ? '▴' : '▾'}
+              </button>
             )}
             {intentResult.reason && <span className="intent-reason">{intentResult.reason}</span>}
             <span className="intent-actions">
@@ -120,6 +137,20 @@ export default function App() {
                 {memoryCleared ? '记忆已清除' : '清除记忆'}
               </button>
             </span>
+          </div>
+        )}
+
+        {intentResult && showContext && contextQueries.length > 0 && (
+          <div className="context-panel">
+            <div className="context-title">本次可用的上下文（旧→新，共 {contextQueries.length} 条）</div>
+            <ol className="context-list">
+              {contextQueries.map((item, index) => (
+                <li key={`${index}-${item}`}>{item}</li>
+              ))}
+            </ol>
+            <button type="button" className="link" onClick={openMemory}>
+              查看 / 修改记忆 →
+            </button>
           </div>
         )}
 

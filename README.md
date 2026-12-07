@@ -8,7 +8,7 @@
 - 图片：画廊式网格
 - 视频：页内直接播放（B站官方播放器嵌入）
 - 特定网站 / 下载资源：直达卡片（真实来源适配器在后续阶段接入）
-- AI 记忆：最近的搜索会作为上下文，后续查询自动改写（如先搜「黑洞」再搜「它的视频」→ 按「黑洞 视频」检索）
+- AI 记忆：搜索默认自动记入记忆；最近的记忆作为上下文自动改写后续查询（如先搜「黑洞」再搜「它的视频」→ 按「黑洞 视频」检索）；提供记忆管理页（查看详情、编辑、删除）与上下文窗口设置
 
 目标：减少跨站跳转与广告干扰，把"答案 + 内容消费"收进一个页面。
 
@@ -40,7 +40,7 @@ npm run build    # 产物在 .output/chrome-mv3/，用 Chrome "加载已解压�
 
 ```
 AISearch/
-├── entrypoints/          # Chrome 入口：background / popup / results / options
+├── entrypoints/          # Chrome 入口：background / popup / results / memory / options
 ├── core/
 │   ├── types.ts          # 契约：Intent / ContentItem / SearchResult
 │   ├── intent/           # 意图识别：LLM + zod 校验 + 规则兜底
@@ -56,6 +56,7 @@ AISearch/
 
 - [x] Phase 1：基本可用的插件（意图识别 + 三个真实来源 + 统一渲染 + 设置页）
 - [x] Phase 2：AI 记忆与上下文搜索（记忆存储 + LLM 上下文改写 + popup 最近搜索）
+- [x] Phase 2.1：记忆管理体系（管理页可编辑/删除 + 上下文窗口设置 + 侧栏设置页）
 - [ ] Phase 3：候选见 [docs/开发日志.md](docs/开发日志.md)（阅读模式、site/download 来源、更多检索后端）
 
 ## 技术约束

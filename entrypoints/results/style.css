@@ -113,12 +113,38 @@ main {
   font-size: 12px;
   color: #0e7490;
   background: #ecfeff;
+  border: none;
   border-radius: 999px;
-  padding: 2px 10px;
+  padding: 3px 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 320px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.context-rewrite:hover { background: #cffafe; }
+
+.context-panel {
+  margin-top: 10px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.context-title {
+  color: #6b7280;
+  margin-bottom: 6px;
+}
+
+.context-list {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  color: #1f2937;
+  line-height: 1.8;
 }
 
 .intent-actions {

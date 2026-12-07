@@ -6,6 +6,7 @@ import { getSettings } from '../../shared/storage';
 export default function App() {
   const [query, setQuery] = useState('');
   const [llmReady, setLlmReady] = useState(false);
+  const [memoryOn, setMemoryOn] = useState(true);
   const [recent, setRecent] = useState<SearchRecord[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -13,6 +14,7 @@ export default function App() {
     inputRef.current?.focus();
     void getSettings().then((settings) => {
       setLlmReady(Boolean(settings.provider !== 'off' && settings.apiKey && settings.baseUrl && settings.model));
+      setMemoryOn(settings.memoryEnabled);
     });
     void getMemory().then((records) => setRecent(records.slice(0, 5)));
   }, []);
@@ -27,6 +29,10 @@ export default function App() {
 
   function openOptions() {
     void browser.tabs.create({ url: browser.runtime.getURL('/options.html') });
+  }
+
+  function openMemory() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/memory.html') });
   }
 
   return (
@@ -54,7 +60,12 @@ export default function App() {
 
       {recent.length > 0 && (
         <div className="recent">
-          <span className="recent-label">最近搜索（作为 AI 上下文）</span>
+          <div className="recent-head">
+            <span className="recent-label">最近搜索（AI 记忆）</span>
+            <button type="button" className="link" onClick={openMemory}>
+              查看全部
+            </button>
+          </div>
           <div className="recent-chips">
             {recent.map((record) => (
               <button
@@ -70,7 +81,10 @@ export default function App() {
         </div>
       )}
 
-      <footer>{llmReady ? '意图识别：LLM 模式（支持上下文改写）' : '意图识别：规则模式（可在设置中启用 LLM）'}</footer>
+      <footer>
+        {llmReady ? '意图识别：LLM 模式（支持上下文改写）' : '意图识别：规则模式（可在设置中启用 LLM）'} ·
+        记忆：{memoryOn ? '开' : '关'}
+      </footer>
     </main>
   );
 }

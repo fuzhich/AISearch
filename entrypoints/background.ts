@@ -24,8 +24,11 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
   switch (message?.type) {
     case 'classify': {
       const settings = await getSettings();
-      const history = settings.memoryEnabled ? selectContextQueries(await getMemory()) : [];
-      return { ok: true, data: await classifyQuery(message.query, settings, history) };
+      const history = settings.memoryEnabled
+        ? selectContextQueries(await getMemory(), settings.contextWindow)
+        : [];
+      const result = await classifyQuery(message.query, settings, history);
+      return { ok: true, data: { ...result, contextQueries: history } };
     }
     case 'search': {
       const settings = await getSettings();

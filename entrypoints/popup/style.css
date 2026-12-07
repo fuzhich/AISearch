@@ -66,9 +66,19 @@ body {
 
 .recent { margin-top: 12px; }
 
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .recent-label {
   font-size: 11px;
   color: #94a3b8;
+}
+
+.recent-head .link {
+  font-size: 11px;
 }
 
 .recent-chips {

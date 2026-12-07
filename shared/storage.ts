@@ -6,6 +6,8 @@ export interface Settings {
   apiKey: string;
   model: string;
   memoryEnabled: boolean;
+  /** 传给 LLM 的最近记忆条数（上下文窗口） */
+  contextWindow: number;
 }
 
 export interface ProviderPreset {
@@ -49,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   apiKey: '',
   model: '',
   memoryEnabled: true,
+  contextWindow: 5,
 };
 
 export async function getSettings(): Promise<Settings> {

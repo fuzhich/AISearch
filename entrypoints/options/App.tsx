@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { browser } from 'wxt/browser';
 import {
   DEFAULT_SETTINGS,
   PROVIDER_PRESETS,
@@ -10,7 +11,16 @@ import { clearMemory } from '../../shared/memory';
 
 const CUSTOM_MODEL = '__custom__';
 
+const TABS = [
+  { id: 'llm', label: '意图识别 LLM' },
+  { id: 'memory', label: '记忆与上下文' },
+  { id: 'about', label: '关于' },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'];
+
 export default function App() {
+  const [tab, setTab] = useState<TabId>('llm');
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -59,121 +69,171 @@ export default function App() {
     window.setTimeout(() => setSaved(false), 2000);
   }
 
+  function openMemoryPage() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/memory.html') });
+  }
+
   if (!loaded) return null;
 
   return (
-    <main className="options">
-      <h1>AISearch 设置</h1>
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="side-brand">AISearch 设置</div>
+        <nav>
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`side-item ${tab === item.id ? 'active' : ''}`}
+              onClick={() => setTab(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="side-foot">v0.1.0 · Phase 2.1</div>
+      </aside>
 
-      <section>
-        <h2>意图识别 LLM（可选）</h2>
-        <p className="hint">
-          选择服务商后，Base URL 与模型自动带出，只需填入对应厂商的 API Key。Key 仅保存在本机浏览器
-          storage 中，不会上传到其他地方。
-        </p>
+      <main className="content">
+        {tab === 'llm' && (
+          <section>
+            <h2>意图识别 LLM（可选）</h2>
+            <p className="hint">
+              选择服务商后，Base URL 与模型自动带出，只需填入对应厂商的 API Key。Key
+              仅保存在本机浏览器 storage 中，不会上传到其他地方。
+            </p>
 
-        <label>
-          服务商
-          <select value={settings.provider} onChange={(event) => applyProvider(event.target.value)}>
-            {PROVIDER_PRESETS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {usesLlm && (
-          <>
             <label>
-              Base URL（随服务商自动填充）
-              <input className="readonly" value={settings.baseUrl} readOnly />
-            </label>
-
-            <label>
-              模型
-              <select value={modelSelectValue} onChange={(event) => applyModel(event.target.value)}>
-                {(preset?.models ?? []).map((model) => (
-                  <option key={model} value={model}>
-                    {model}
+              服务商
+              <select value={settings.provider} onChange={(event) => applyProvider(event.target.value)}>
+                {PROVIDER_PRESETS.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
                   </option>
                 ))}
-                <option value={CUSTOM_MODEL}>自定义模型…</option>
               </select>
             </label>
 
-            {modelIsCustom && (
-              <label>
-                自定义模型名称
-                <input
-                  value={settings.model}
-                  onChange={(event) => setSettings({ ...settings, model: event.target.value })}
-                  placeholder="输入模型 ID"
-                />
-              </label>
+            {usesLlm && (
+              <>
+                <label>
+                  Base URL（随服务商自动填充）
+                  <input className="readonly" value={settings.baseUrl} readOnly />
+                </label>
+
+                <label>
+                  模型
+                  <select value={modelSelectValue} onChange={(event) => applyModel(event.target.value)}>
+                    {(preset?.models ?? []).map((model) => (
+                      <option key={model} value={model}>
+                        {model}
+                      </option>
+                    ))}
+                    <option value={CUSTOM_MODEL}>自定义模型…</option>
+                  </select>
+                </label>
+
+                {modelIsCustom && (
+                  <label>
+                    自定义模型名称
+                    <input
+                      value={settings.model}
+                      onChange={(event) => setSettings({ ...settings, model: event.target.value })}
+                      placeholder="输入模型 ID"
+                    />
+                  </label>
+                )}
+
+                <label>
+                  API Key
+                  <input
+                    type="password"
+                    value={settings.apiKey}
+                    onChange={(event) => setSettings({ ...settings, apiKey: event.target.value })}
+                    placeholder="粘贴对应厂商的 API Key"
+                    autoComplete="off"
+                  />
+                </label>
+
+                <p className="hint">切换服务商后请确认 API Key 是该厂商的（不同厂商 Key 不通用）。</p>
+              </>
             )}
 
-            <label>
-              API Key
-              <input
-                type="password"
-                value={settings.apiKey}
-                onChange={(event) => setSettings({ ...settings, apiKey: event.target.value })}
-                placeholder="粘贴对应厂商的 API Key"
-                autoComplete="off"
-              />
-            </label>
+            {!usesLlm && <p className="hint">当前为规则识别模式，无需 API Key。</p>}
 
-            <p className="hint">切换服务商后请确认 API Key 是该厂商的（不同厂商 Key 不通用）。</p>
-          </>
+            <div className="actions">
+              <button type="button" className="primary" onClick={() => void save()}>
+                保存
+              </button>
+              {saved && <span className="saved">已保存</span>}
+            </div>
+          </section>
         )}
 
-        {!usesLlm && <p className="hint">当前为规则识别模式，无需 API Key。</p>}
-      </section>
+        {tab === 'memory' && (
+          <section>
+            <h2>记忆与上下文</h2>
+            <p className="hint">
+              每次搜索都会自动保存为记忆（默认开启）。启用 LLM 后，最近的记忆会作为上下文帮助改写查询：先搜「黑洞」，再搜「它的视频」，会自动按「黑洞
+              视频」检索。
+            </p>
 
-      <section>
-        <h2>上下文记忆（AI 记忆）</h2>
-        <p className="hint">
-          开启后，最近 10 次搜索会保存在本机，并作为后续查询的上下文。例如先搜「黑洞」，再搜「它的视频」，LLM
-          会把查询改写为「黑洞 视频」再检索。规则模式下只保存记忆，不做改写。
-        </p>
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={settings.memoryEnabled}
-            onChange={(event) => setSettings({ ...settings, memoryEnabled: event.target.checked })}
-          />
-          启用上下文记忆
-        </label>
-        <div className="actions">
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              void clearMemory().then(() => setMemoryCleared(true));
-            }}
-          >
-            清空记忆
-          </button>
-          {memoryCleared && <span className="saved">已清空</span>}
-        </div>
-      </section>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={settings.memoryEnabled}
+                onChange={(event) => setSettings({ ...settings, memoryEnabled: event.target.checked })}
+              />
+              启用搜索记忆与上下文
+            </label>
 
-      <div className="actions page-actions">
-        <button type="button" className="primary" onClick={() => void save()}>
-          保存
-        </button>
-        {saved && <span className="saved">已保存</span>}
-        <span className="hint page-hint">记忆开关与 LLM 配置一起保存</span>
-      </div>
+            <label>
+              上下文窗口大小（传给 LLM 的最近记忆条数）
+              <select
+                value={String(settings.contextWindow)}
+                onChange={(event) =>
+                  setSettings({ ...settings, contextWindow: Number(event.target.value) || 5 })
+                }
+              >
+                <option value="1">1 条</option>
+                <option value="3">3 条</option>
+                <option value="5">5 条</option>
+                <option value="10">10 条</option>
+              </select>
+            </label>
 
-      <section>
-        <h2>关于</h2>
-        <p className="hint">AISearch v0.1.0 · Phase 1 原型。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩。</p>
-        <p className="hint">
-          不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。
-        </p>
-      </section>
-    </main>
+            <div className="actions wrap">
+              <button type="button" className="primary" onClick={() => void save()}>
+                保存
+              </button>
+              <button type="button" className="secondary" onClick={openMemoryPage}>
+                管理记忆…
+              </button>
+              <button
+                type="button"
+                className="secondary danger"
+                onClick={() => {
+                  void clearMemory().then(() => setMemoryCleared(true));
+                }}
+              >
+                清空记忆
+              </button>
+              {saved && <span className="saved">已保存</span>}
+              {memoryCleared && <span className="saved">已清空</span>}
+            </div>
+          </section>
+        )}
+
+        {tab === 'about' && (
+          <section>
+            <h2>关于</h2>
+            <p className="hint">AISearch v0.1.0 · Phase 2.1。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩。</p>
+            <p className="hint">
+              不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。
+            </p>
+          </section>
+        )}
+      </main>
+    </div>
   );
 }
