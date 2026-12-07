@@ -44,9 +44,12 @@ describe('mapFrankfurterRates', () => {
       { from: 'USD', to: 'CNY', fromLabel: '美元', toLabel: '人民币' },
     );
     expect(item).not.toBeNull();
-    expect(item!.chartType).toBe('line');
-    expect(item!.labels).toEqual(['11-02', '11-03', '11-04']);
-    expect(item!.series[0]!.values).toEqual([6.6483, 6.6723, 6.6723]);
+    const data = item!.data;
+    expect(data.kind).toBe('chart');
+    if (data.kind !== 'chart') throw new Error('expected chart');
+    expect(data.chartType).toBe('line');
+    expect(data.labels).toEqual(['11-02', '11-03', '11-04']);
+    expect(data.series[0]!.values).toEqual([6.6483, 6.6723, 6.6723]);
     expect(item!.summary).toContain('6.67');
   });
 
@@ -79,10 +82,13 @@ describe('天气适配器', () => {
       '上海',
     );
     expect(item).not.toBeNull();
-    expect(item!.chartType).toBe('bar');
-    expect(item!.labels).toEqual(['12-07', '12-08', '12-09']);
-    expect(item!.series.map((series) => series.name)).toEqual(['最低温', '最高温']);
-    expect(item!.unit).toBe('°C');
+    const data = item!.data;
+    expect(data.kind).toBe('chart');
+    if (data.kind !== 'chart') throw new Error('expected chart');
+    expect(data.chartType).toBe('bar');
+    expect(data.labels).toEqual(['12-07', '12-08', '12-09']);
+    expect(data.series.map((series) => series.name)).toEqual(['最低温', '最高温']);
+    expect(data.unit).toBe('°C');
     expect(item!.summary).toContain('降雨概率最高 30%');
   });
 });
@@ -111,8 +117,11 @@ describe('mapWorldBankRows', () => {
       indicator,
     );
     expect(item).not.toBeNull();
-    expect(item!.chartType).toBe('area');
-    expect(item!.labels).toEqual(['2022', '2024']);
+    const data = item!.data;
+    expect(data.kind).toBe('chart');
+    if (data.kind !== 'chart') throw new Error('expected chart');
+    expect(data.chartType).toBe('area');
+    expect(data.labels).toEqual(['2022', '2024']);
     expect(item!.summary).toContain('2024');
   });
 

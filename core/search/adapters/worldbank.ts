@@ -104,10 +104,13 @@ export function mapWorldBankRows(
     url: `https://data.worldbank.org/indicator/${indicator.id}?locations=${country.code}`,
     source: '世界银行开放数据',
     provider: 'worldbank',
-    chartType: indicator.chartType,
-    labels: points.map((point) => point.year),
-    series: [{ name: indicator.label, values: points.map((point) => point.value) }],
-    unit: indicator.unit,
+    data: {
+      kind: 'chart',
+      chartType: indicator.chartType,
+      labels: points.map((point) => point.year),
+      series: [{ name: indicator.label, values: points.map((point) => point.value) }],
+      unit: indicator.unit,
+    },
     summary: `最新 ${latest.year}：${formatCompact(latest.value)}${unitSuffix}`,
   };
 }

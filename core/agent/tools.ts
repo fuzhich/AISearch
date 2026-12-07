@@ -1,5 +1,13 @@
 import type { ChatContentPart, ChatTool, ChatToolCall } from '../llm/chat';
-import { INTENTS, INTENT_LABELS, type ContentItem, type Intent, type SearchResult } from '../types';
+import {
+  INTENTS,
+  INTENT_LABELS,
+  type ChartType,
+  type ContentItem,
+  type DataItem,
+  type Intent,
+  type SearchResult,
+} from '../types';
 import type { SearchRecord } from '../intent/context';
 import { selectContextRecords } from '../intent/context';
 import type { AnswerSource } from '../answer/generate';
@@ -32,6 +40,8 @@ export interface AgentInput {
 
 export interface AgentToolState {
   items: ContentItem[];
+  /** AI 通过 render_data 生成的数据卡（表格/图表） */
+  generatedData: DataItem[];
   sources: AnswerSource[];
   searchErrors: SearchResult['errors'];
   searches: number;
@@ -104,6 +114,59 @@ export function buildAgentTools(input: AgentInput, materialCap: number): ChatToo
     {
       type: 'function',
       function: {
+        name: 'render_data',
+        description:
+          '把已经查到的具体数字整理成数据卡片（表格或图表），用于展示榜单、场次、票房、人数、价格、排名等。数据必须来自 search 结果或用户消息，禁止编造；用 source 注明来源与口径（如"博主统计，非官方"）。最多生成 2 张数据卡；表格最多 6 列 30 行，图表支持 line/bar/area/pie。',
+        parameters: {
+          type: 'object',
+          properties: {
+            title: { type: 'string', description: '卡片标题（不超过 30 字）' },
+            summary: { type: 'string', description: '一句话摘要或口径说明' },
+            source: { type: 'string', description: '数据来源与口径，如"微博博主统计，非官方"' },
+            table: {
+              type: 'object',
+              properties: {
+                columns: {
+                  type: 'array',
+                  items: { type: 'string' },
+                  description: '表头，1-6 列',
+                },
+                rows: {
+                  type: 'array',
+                  items: { type: 'array', items: { type: 'string' } },
+                  description: '表格行，每行与表头等长，最多 30 行',
+                },
+              },
+              required: ['columns', 'rows'],
+            },
+            chart: {
+              type: 'object',
+              properties: {
+                chartType: { type: 'string', enum: ['line', 'bar', 'area', 'pie'] },
+                labels: { type: 'array', items: { type: 'string' } },
+                series: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      name: { type: 'string' },
+                      values: { type: 'array', items: { type: 'number' } },
+                    },
+                    required: ['name', 'values'],
+                  },
+                },
+                unit: { type: 'string' },
+              },
+              required: ['chartType', 'labels', 'series'],
+            },
+          },
+          required: ['title'],
+        },
+      },
+    },
+    {
+      type: 'function',
+      function: {
         name: 'propose_followups',
         description: '在最终回答前登记 2-3 个用户可能继续追问的简短问题。',
         parameters: {
@@ -163,6 +226,7 @@ export async function executeAgentTool(
   if (name === 'search') return runSearchTool(args, input, state, deps);
   if (name === 'recall_memory') return runRecallMemoryTool(args, input, state);
   if (name === 'use_materials') return runUseMaterialsTool(args, input, state, materialCap);
+  if (name === 'render_data') return runRenderDataTool(args, state);
   if (name === 'propose_followups') return runProposeFollowUpsTool(args, state);
   return `未知工具：${name}`;
 }
@@ -352,4 +416,91 @@ function runProposeFollowUpsTool(args: Record<string, unknown>, state: AgentTool
     .filter(Boolean)
     .slice(0, 3);
   return '已记录追问建议。';
+}
+
+function isChartType(value: unknown): value is ChartType {
+  return value === 'line' || value === 'bar' || value === 'area' || value === 'pie';
+}
+
+function toText(value: unknown, maxLength: number): string {
+  if (typeof value === 'string') return value.trim().slice(0, maxLength);
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
+function toTextArray(value: unknown, limit: number, maxLength: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => toText(item, maxLength))
+    .filter(Boolean)
+    .slice(0, limit);
+}
+
+function runRenderDataTool(args: Record<string, unknown>, state: AgentToolState): string {
+  if (state.generatedData.length >= 2) {
+    return '已生成 2 张数据卡，达到上限；请基于现有卡片作答。';
+  }
+
+  const title = toText(args.title, 40);
+  if (!title) return 'render_data 缺少 title。';
+
+  const base = {
+    intent: 'data' as const,
+    provider: 'agent' as const,
+    id: `agent-data-${state.generatedData.length + 1}`,
+    title,
+    url: '',
+    source: toText(args.source, 60) || 'AI 整理',
+    summary: toText(args.summary, 120) || undefined,
+  };
+
+  const table = args.table as Record<string, unknown> | undefined;
+  if (table && typeof table === 'object') {
+    const columns = toTextArray(table.columns, 6, 24);
+    const rawRows = Array.isArray(table.rows) ? table.rows.slice(0, 30) : [];
+    const rows = rawRows
+      .filter((row): row is unknown[] => Array.isArray(row))
+      .map((row) => columns.map((_, index) => toText(row[index], 40)))
+      .filter((row) => row.some((cell) => cell !== ''));
+
+    if (columns.length > 0 && rows.length > 0) {
+      state.generatedData.push({ ...base, data: { kind: 'table', columns, rows } });
+      return '已生成表格卡片。最终回答中简要说明来源与口径即可，不要复述整张表。';
+    }
+  }
+
+  const chart = args.chart as Record<string, unknown> | undefined;
+  if (chart && typeof chart === 'object') {
+    const labels = toTextArray(chart.labels, 30, 16);
+    const rawSeries = Array.isArray(chart.series) ? chart.series.slice(0, 4) : [];
+    const series = rawSeries
+      .map((entry) => {
+        const item = entry as Record<string, unknown>;
+        const name = toText(item.name, 24) || '数值';
+        const values = Array.isArray(item.values)
+          ? item.values
+              .slice(0, labels.length)
+              .map((value) => (typeof value === 'number' && Number.isFinite(value) ? value : Number(value)))
+              .filter((value): value is number => Number.isFinite(value))
+          : [];
+        return { name, values };
+      })
+      .filter((item) => labels.length > 0 && item.values.length === labels.length);
+
+    if (labels.length > 0 && series.length > 0) {
+      state.generatedData.push({
+        ...base,
+        data: {
+          kind: 'chart',
+          chartType: isChartType(chart.chartType) ? chart.chartType : 'bar',
+          labels,
+          series,
+          unit: toText(chart.unit, 12) || undefined,
+        },
+      });
+      return '已生成图表卡片。最终回答中简要说明来源与口径即可。';
+    }
+  }
+
+  return 'render_data 需要合法的 table（columns/rows）或 chart（chartType/labels/series）参数。';
 }

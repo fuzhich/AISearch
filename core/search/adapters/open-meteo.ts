@@ -86,13 +86,16 @@ export function mapWeatherForecast(payload: unknown, city: string): DataItem | n
     url: 'https://open-meteo.com/',
     source: 'Open-Meteo（免费天气 API）',
     provider: 'open-meteo',
-    chartType: 'bar',
-    labels,
-    series: [
-      { name: '最低温', values: lows },
-      { name: '最高温', values: highs },
-    ],
-    unit: '°C',
+    data: {
+      kind: 'chart',
+      chartType: 'bar',
+      labels,
+      series: [
+        { name: '最低温', values: lows },
+        { name: '最高温', values: highs },
+      ],
+      unit: '°C',
+    },
     summary: `最高 ${Math.max(...highs).toFixed(0)}°C，最低 ${Math.min(...lows).toFixed(0)}°C${
       maxRain !== null ? `，降雨概率最高 ${maxRain}%` : ''
     }`,

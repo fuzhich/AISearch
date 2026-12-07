@@ -102,7 +102,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="side-foot">v0.1.0 · Phase 15</div>
+        <div className="side-foot">v0.1.0 · Phase 16</div>
       </aside>
 
       <main className="content">
@@ -365,13 +365,14 @@ export default function App() {
           <section>
             <h2>关于</h2>
             <p className="hint">
-              AISearch v0.1.0 · Phase 15。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
+              AISearch v0.1.0 · Phase 16。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
               Audius 音乐 / 高德地图（可选）/ Frankfurter 汇率 / Open-Meteo 天气 /
               世界银行开放数据 / DeepSeek 搜索（可选）/ Pexels（可选）。
             </p>
             <p className="hint">
               AI 采用工具调用循环：模型自主调用 search / use_materials / recall_memory /
-              propose_followups，系统执行并回填结果，最终一次返回回答与卡片。
+              render_data / propose_followups，系统执行并回填结果，最终一次返回回答与卡片；
+              查到的数字可整理成表格卡或图表卡。
             </p>
             <p className="hint">
               不配置 LLM 时，尝试查询「猫咪视频」或「猫的图片」，输入 demo 可查看全部卡片样式的演示。

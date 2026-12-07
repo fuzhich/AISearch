@@ -576,34 +576,33 @@ export default function App() {
 
                 {turn.status === 'done' && (
                   <>
-                    {turn.searched === false && (
+                    {turn.searched === false && (!turn.items || turn.items.length === 0) && (
                       <div className="notice">AI 直接回答，本次未进行网络搜索</div>
                     )}
 
-                    {turn.searched !== false && (
-                      <>
-                        {turn.items && turn.items.length > 0 && (
-                          <ResultSections
-                            items={turn.items}
-                            intent={turn.intent ?? 'article'}
-                            turnId={turn.id}
-                            onOpen={openViewer}
-                          />
-                        )}
+                    {turn.items && turn.items.length > 0 && (
+                      <ResultSections
+                        items={turn.items}
+                        intent={turn.intent ?? 'article'}
+                        turnId={turn.id}
+                        onOpen={openViewer}
+                      />
+                    )}
 
-                        {turn.items && turn.items.length === 0 && !turn.searchErrors?.length && (
-                          <div className="notice">没有找到结果，可以换个说法再试。</div>
-                        )}
+                    {turn.searched !== false &&
+                      turn.items &&
+                      turn.items.length === 0 &&
+                      !turn.searchErrors?.length && (
+                        <div className="notice">没有找到结果，可以换个说法再试。</div>
+                      )}
 
-                        {turn.searchErrors && turn.searchErrors.length > 0 && (
-                          <div className="source-errors">
-                            部分来源请求失败：
-                            {turn.searchErrors
-                              .map((entry) => `${entry.backend}（${entry.message}）`)
-                              .join('；')}
-                          </div>
-                        )}
-                      </>
+                    {turn.searchErrors && turn.searchErrors.length > 0 && (
+                      <div className="source-errors">
+                        部分来源请求失败：
+                        {turn.searchErrors
+                          .map((entry) => `${entry.backend}（${entry.message}）`)
+                          .join('；')}
+                      </div>
                     )}
                   </>
                 )}

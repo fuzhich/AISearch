@@ -59,6 +59,7 @@ function makeInput(overrides: Partial<AgentInput> = {}): AgentInput {
 function makeState(): AgentToolState {
   return {
     items: [],
+    generatedData: [],
     sources: [],
     searchErrors: [],
     searches: 0,
@@ -197,9 +198,12 @@ describe('executeAgentTool · search', () => {
       url: 'https://data.worldbank.org/',
       source: '世界银行',
       provider: 'worldbank',
-      chartType: 'area',
-      labels: ['2023', '2024'],
-      series: [{ name: 'GDP', values: [1, 2] }],
+      data: {
+        kind: 'chart',
+        chartType: 'area',
+        labels: ['2023', '2024'],
+        series: [{ name: 'GDP', values: [1, 2] }],
+      },
     };
     const state = makeState();
     const output = await executeAgentTool(
@@ -304,6 +308,71 @@ describe('executeAgentTool · use_materials', () => {
   });
 });
 
+describe('executeAgentTool · render_data', () => {
+  it('把数字整理成表格卡片', async () => {
+    const state = makeState();
+    const output = await executeAgentTool(
+      call('render_data', {
+        title: '14 城 26 场场次表',
+        source: '微博统计，非官方',
+        table: {
+          columns: ['城市', '场次', '备注'],
+          rows: [
+            ['上海', '3', '连开'],
+            ['深圳', '2', '秒罄'],
+            ['', '', ''],
+          ],
+        },
+      }),
+      makeInput(),
+      state,
+      searchDeps,
+      3,
+    );
+    expect(output).toContain('表格卡片');
+    expect(state.generatedData).toHaveLength(1);
+    const item = state.generatedData[0]!;
+    expect(item.provider).toBe('agent');
+    expect(item.source).toBe('微博统计，非官方');
+    expect(item.data.kind).toBe('table');
+    if (item.data.kind !== 'table') throw new Error('expected table');
+    expect(item.data.columns).toEqual(['城市', '场次', '备注']);
+    expect(item.data.rows).toEqual([
+      ['上海', '3', '连开'],
+      ['深圳', '2', '秒罄'],
+    ]);
+  });
+
+  it('生成图表卡片并限制两张', async () => {
+    const state = makeState();
+    const chartArgs = {
+      title: '单站场次',
+      chart: {
+        chartType: 'bar',
+        labels: ['上海', '深圳'],
+        series: [{ name: '场次', values: [3, 2] }],
+      },
+    };
+    await executeAgentTool(call('render_data', chartArgs), makeInput(), state, searchDeps, 3);
+    await executeAgentTool(call('render_data', chartArgs), makeInput(), state, searchDeps, 3);
+    const output = await executeAgentTool(
+      call('render_data', chartArgs),
+      makeInput(),
+      state,
+      searchDeps,
+      3,
+    );
+    expect(state.generatedData).toHaveLength(2);
+    expect(output).toContain('上限');
+
+    const item = state.generatedData[0]!;
+    expect(item.data.kind).toBe('chart');
+    if (item.data.kind !== 'chart') throw new Error('expected chart');
+    expect(item.data.chartType).toBe('bar');
+    expect(item.data.labels).toEqual(['上海', '深圳']);
+  });
+});
+
 describe('executeAgentTool · propose_followups', () => {
   it('清洗追问并限制 3 条', async () => {
     const state = makeState();
@@ -378,5 +447,30 @@ describe('runAgent', () => {
       { index: 1, title: '文章a1', url: 'https://example.com/a1', source: '测试' },
     ]);
     expect(run.result.memoryRecorded).toBe(false);
+  });
+
+  it('render_data 生成的卡片进入结果列表', async () => {
+    let calls = 0;
+    const complete = async () => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          content: '',
+          toolCalls: [
+            call('render_data', {
+              title: '票房速览',
+              table: { columns: ['城市', '票房'], rows: [['上海', '—']] },
+            }),
+          ],
+        };
+      }
+      return { content: '公开数据有限，先汇总已知场次。', toolCalls: [] };
+    };
+
+    const run = await runAgent(settings, makeInput({ query: '演唱会票房整理' }), { complete });
+    expect(run.result.searched).toBe(false);
+    expect(
+      run.result.items.some((item) => item.intent === 'data' && item.provider === 'agent'),
+    ).toBe(true);
   });
 });

@@ -115,13 +115,25 @@ export interface ChartSeries {
   color?: string;
 }
 
-export interface DataItem extends BaseItem {
-  intent: 'data';
-  provider: 'frankfurter' | 'open-meteo' | 'worldbank';
+export interface DataChart {
+  kind: 'chart';
   chartType: ChartType;
   labels: string[];
   series: ChartSeries[];
   unit?: string;
+}
+
+export interface DataTable {
+  kind: 'table';
+  columns: string[];
+  rows: string[][];
+}
+
+export interface DataItem extends BaseItem {
+  intent: 'data';
+  provider: 'frankfurter' | 'open-meteo' | 'worldbank' | 'agent';
+  /** 结构化图表或 AI 整理的表格 */
+  data: DataChart | DataTable;
   summary?: string;
 }
 

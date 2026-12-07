@@ -18,7 +18,7 @@ interface DeepSeekSearchResponse {
 export const deepseekSearchBackend: SearchBackend = {
   id: 'deepseek-search',
   label: 'DeepSeek 搜索',
-  supportedIntents: ['article', 'map'],
+  supportedIntents: ['article', 'map', 'data'],
   async search(query) {
     const settings = await getSettings();
     if (

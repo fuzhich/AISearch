@@ -1058,6 +1058,40 @@ main {
 
 .data-summary { margin: 0 0 6px; font-size: 12.5px; color: #475569; }
 
+.table-card { grid-column: 1 / -1; }
+
+.data-table-wrap {
+  overflow-x: auto;
+  margin: 2px 0 8px;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.data-table th {
+  text-align: left;
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.data-table tr:last-child td { border-bottom: none; }
+
 /* 音乐卡片 */
 .audio-card { display: flex; gap: 12px; align-items: flex-start; }
 

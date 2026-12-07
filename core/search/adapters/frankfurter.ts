@@ -86,9 +86,12 @@ export function mapFrankfurterRates(payload: unknown, pair: CurrencyPair): DataI
     url: 'https://www.frankfurter.dev/',
     source: 'Frankfurter（欧洲央行参考汇率）',
     provider: 'frankfurter',
-    chartType: 'line',
-    labels: points.map((point) => point.date.slice(5)),
-    series: [{ name: `${pair.from}/${pair.to}`, values }],
+    data: {
+      kind: 'chart',
+      chartType: 'line',
+      labels: points.map((point) => point.date.slice(5)),
+      series: [{ name: `${pair.from}/${pair.to}`, values }],
+    },
     summary: `最新 ${formatCompact(latest.value)}（${latest.date}）`,
   };
 }

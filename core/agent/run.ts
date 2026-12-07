@@ -76,6 +76,7 @@ export async function runAgent(
 
   const state: AgentToolState = {
     items: [],
+    generatedData: [],
     sources: [],
     searchErrors: [],
     searches: 0,
@@ -149,7 +150,7 @@ export async function runAgent(
       intent: state.primaryIntent ?? 'article',
       effectiveQuery: state.effectiveQuery ?? input.query,
       searched: state.searches > 0,
-      items: state.items,
+      items: [...state.generatedData, ...state.items],
       searchErrors: state.searchErrors,
       answer: {
         answer: finalText,
