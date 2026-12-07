@@ -153,6 +153,10 @@ export default function App() {
     });
     if (isDemo) return;
 
+    void sendMessage({ type: 'reflect-memory', query, intent: intent.intent }).catch(() => {
+      // 自动反思失败不打断主流程
+    });
+
     const answerHistory = turns
       .filter((turn) => turn.answer)
       .slice(-3)

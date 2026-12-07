@@ -58,4 +58,9 @@ describe('buildMemoryPrompt（记忆 = 分层 prompt）', () => {
     expect(prompt).toContain('【用户收藏的资料】');
     expect(prompt).toContain('猫猫（Bing 图片）');
   });
+
+  it('显示检索预算与候选总数', () => {
+    const prompt = buildMemoryPrompt('黑洞', '', [record('黑洞', 1)], [], 3);
+    expect(prompt).toContain('共 1 条；本次最多选用 3 条');
+  });
 });

@@ -18,7 +18,7 @@ export const SYSTEM_PROMPT = `你是搜索意图分类器，同时负责上下�
    - video: 想观看视频、短片、剧集、直播回放
    - site: 想访问某个特定网站、官网、平台
    - download: 想下载软件、安装包、文件资源
-2. 只在与当前查询相关、且当前查询依赖上下文时（指代"它/这个"、追问、省略主语等）使用候选记忆，并输出 usedMemoryIds（选中的编号数组，可多选；未使用则输出空数组）。全新话题必须忽略全部记忆。
+2. 从候选记忆中【检索】与当前查询真正相关的条目：以相关度为主，兼顾新近性与使用次数（用过越多次越重要）。最多选用用户消息中给出的预算条数，输出 usedMemoryIds（选中的编号数组，可多选；不相关或全新话题时输出空数组，绝不能因为"最近"就选择）。
 3. 使用了记忆时，把 rewrittenQuery 改写为不依赖上下文、可直接检索的独立查询；未使用记忆时，rewrittenQuery 原样返回当前查询。
 4. usedContext 与是否使用记忆保持一致。
 5. 判断当前查询是否属于"可直接作答的问答型"（定义、原理、原因、方法、对比、事实查询等），是则 answerable 为 true；如果用户在找内容本身（想看视频/图片、访问网站、下载资源），则为 false。
@@ -40,6 +40,7 @@ export function buildMemoryPrompt(
   profile: string,
   candidates: SearchRecord[],
   materialTitles: string[] = [],
+  memoryBudget = 5,
 ): string {
   const profileText = profile.trim() || '（暂无）';
 
@@ -48,7 +49,8 @@ export function buildMemoryPrompt(
         .map((record, index) => {
           const label = INTENT_LABELS[record.intent];
           const effective = record.effectiveQuery.trim();
-          const base = `${index + 1}. [${formatMemoryTime(record.timestamp)} · ${label}] ${effective}`;
+          const usage = record.useCount ? ` · 用过${record.useCount}次` : '';
+          const base = `${index + 1}. [${formatMemoryTime(record.timestamp)} · ${label}${usage}] ${effective}`;
           const original = record.query.trim();
           return original && original !== effective ? `${base}（原始查询：${original}）` : base;
         })
@@ -59,5 +61,5 @@ export function buildMemoryPrompt(
     ? materialTitles.map((title, index) => `${index + 1}. ${title}`).join('\n')
     : '（暂无）';
 
-  return `【用户关注摘要】\n${profileText}\n\n【用户收藏的资料】\n${materialLines}\n\n【候选搜索记忆（旧→新）】\n${memoryLines}\n\n【当前查询】\n${query}`;
+  return `【用户关注摘要】\n${profileText}\n\n【用户收藏的资料】\n${materialLines}\n\n【候选搜索记忆（旧→新，共 ${candidates.length} 条；本次最多选用 ${memoryBudget} 条）】\n${memoryLines}\n\n【当前查询】\n${query}`;
 }

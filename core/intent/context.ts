@@ -5,6 +5,10 @@ export interface SearchRecord {
   effectiveQuery: string;
   intent: Intent;
   timestamp: number;
+  /** 被 LLM 检索选用的累计次数（重要度信号） */
+  useCount?: number;
+  /** 最近一次被选用的时间 */
+  lastUsedAt?: number;
 }
 
 /** 从新→旧的记忆记录中选出作为上下文的记录（去重），按旧→新返回 */

@@ -174,9 +174,9 @@ export default function App() {
           <section>
             <h2>记忆与上下文</h2>
             <p className="hint">
-              每次搜索都会自动保存为记忆（默认开启）。启用 LLM 后，最近的记忆会作为候选上下文由 LLM
-              检索选用并改写查询：先搜「黑洞」，再搜「它的视频」，会自动按「黑洞
-              视频」检索。「用户关注摘要」可在记忆管理页生成并注入每次 prompt。
+              每次搜索都会自动保存为记忆（默认开启）。启用 LLM 后，记忆会按「相关度 + 新近度 +
+              使用次数」由 LLM 检索选用（不再只取最近几条），并自动改写查询；「用户关注画像」会由 AI
+              在后台自动小步更新并注入每次 prompt。
             </p>
 
             <label className="checkbox-row">
@@ -189,7 +189,7 @@ export default function App() {
             </label>
 
             <label>
-              上下文窗口大小（传给 LLM 的最近记忆条数）
+              记忆注入预算（LLM 每轮最多选用几条记忆）
               <select
                 value={String(settings.contextWindow)}
                 onChange={(event) =>

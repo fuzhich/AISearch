@@ -11,7 +11,8 @@ export type ExtensionMessage =
       items: ContentItem[];
       history?: { query: string; answer: string }[];
     }
-  | { type: 'summarize-memory' };
+  | { type: 'summarize-memory' }
+  | { type: 'reflect-memory'; query: string; intent: Intent };
 
 export type MessageResponse<T> = { ok: true; data: T } | { ok: false; error: string };
 

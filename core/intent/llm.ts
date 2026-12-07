@@ -9,6 +9,8 @@ export interface MemoryContext {
   profile: string;
   candidates: SearchRecord[];
   materials: string[];
+  /** 本次最多允许选用的记忆条数 */
+  budget: number;
 }
 
 export async function classifyWithLlm(
@@ -20,7 +22,7 @@ export async function classifyWithLlm(
     { role: 'system', content: SYSTEM_PROMPT },
     {
       role: 'user',
-      content: buildMemoryPrompt(query, memory.profile, memory.candidates, memory.materials),
+      content: buildMemoryPrompt(query, memory.profile, memory.candidates, memory.materials, memory.budget),
     },
   ]);
   return parseLlmIntent(content);

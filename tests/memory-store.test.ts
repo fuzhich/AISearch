@@ -36,6 +36,7 @@ import {
   getMemory,
   getMemoryProfile,
   saveMemoryProfile,
+  touchMemories,
   updateMemory,
 } from '../shared/memory';
 import type { ContentItem } from '../core/types';
@@ -92,6 +93,15 @@ describe('记忆存储', () => {
   it('用户关注摘要可保存与读取', async () => {
     await saveMemoryProfile('- 关注黑洞科普');
     expect(await getMemoryProfile()).toBe('- 关注黑洞科普');
+  });
+
+  it('记忆被选用时累计使用次数', async () => {
+    await addMemory(record('黑洞', 7000));
+    await touchMemories([7000]);
+    await touchMemories([7000]);
+    const [stored] = await getMemory();
+    expect(stored!.useCount).toBe(2);
+    expect(typeof stored!.lastUsedAt).toBe('number');
   });
 });
 

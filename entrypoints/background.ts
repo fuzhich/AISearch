@@ -6,11 +6,16 @@ import {
   getMaterials,
   getMemory,
   getMemoryProfile,
+  getProfileUpdatedAt,
   saveMemoryProfile,
+  saveProfileUpdatedAt,
+  touchMemories,
 } from '../shared/memory';
+import { INTENT_LABELS } from '../core/types';
 import { selectContextRecords } from '../core/intent/context';
 import { classifyQuery } from '../core/intent/classifier';
 import { summarizeMemory } from '../core/memory/summarize';
+import { reflectProfile } from '../core/memory/reflect';
 import { answerQuestion } from '../core/answer/generate';
 import { searchByIntent } from '../core/search/registry';
 
@@ -58,6 +63,45 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
       });
       return { ok: true, data };
     }
+    case 'reflect-memory': {
+      try {
+        const settings = await getSettings();
+        if (
+          settings.provider === 'off' ||
+          !settings.apiKey ||
+          !settings.baseUrl ||
+          !settings.model ||
+          !settings.memoryEnabled
+        ) {
+          return { ok: true, data: { updated: false } };
+        }
+        const lastUpdated = await getProfileUpdatedAt();
+        if (Date.now() - lastUpdated < 30_000) {
+          return { ok: true, data: { updated: false } };
+        }
+        const [records, currentProfile, materials] = await Promise.all([
+          getMemory(),
+          getMemoryProfile(),
+          getMaterials(),
+        ]);
+        const profile = await reflectProfile(
+          settings,
+          currentProfile,
+          message.query,
+          INTENT_LABELS[message.intent],
+          records.slice(0, 5).map((record) => record.effectiveQuery),
+          materials.slice(0, 5).map((stored) => stored.item.title),
+        );
+        if (profile) {
+          await saveMemoryProfile(profile);
+          await saveProfileUpdatedAt(Date.now());
+        }
+        return { ok: true, data: { updated: Boolean(profile) } };
+      } catch (error) {
+        console.warn('[AISearch] 自动反思画像失败:', error);
+        return { ok: true, data: { updated: false } };
+      }
+    }
     case 'summarize-memory': {
       const settings = await getSettings();
       if (settings.provider === 'off' || !settings.apiKey || !settings.baseUrl || !settings.model) {
@@ -76,13 +120,31 @@ async function handleClassify(query: string) {
   const settings = await getSettings();
 
   const records = settings.memoryEnabled ? await getMemory() : [];
-  const candidates = selectContextRecords(records, settings.contextWindow);
+  const candidates = selectContextRecords(records, 30);
   const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
   const materials = settings.memoryEnabled
     ? (await getMaterials()).slice(0, 5).map((stored) => `${stored.item.title}（${stored.item.source}）`)
     : [];
 
-  const result = await classifyQuery(query, settings, { profile, candidates, materials });
+  const result = await classifyQuery(query, settings, {
+    profile,
+    candidates,
+    materials,
+    budget: settings.contextWindow,
+  });
+
+  if (settings.memoryEnabled && result.usedMemoryIds && result.usedMemoryIds.length > 0) {
+    const selected = result.usedMemoryIds
+      .filter((id) => id >= 1 && id <= candidates.length)
+      .slice(0, settings.contextWindow);
+    if (selected.length > 0) {
+      result.usedMemoryIds = selected;
+      await touchMemories(selected.map((id) => candidates[id - 1]!.timestamp));
+    } else {
+      result.usedMemoryIds = undefined;
+      result.usedContext = false;
+    }
+  }
 
   let memoryRecorded = false;
   if (settings.memoryEnabled && !/^demo$/i.test(query.trim())) {
