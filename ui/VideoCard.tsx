@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { useState, type DragEvent } from 'react';
 import type { VideoItem } from '../core/types';
-import { onImageDragStart } from './drag';
+import { onItemDragStart } from './drag';
 
 export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
   const [playing, setPlaying] = useState(false);
 
   return (
-    <article id={id} className="card video-card">
+    <article
+      id={id}
+      className="card video-card"
+      draggable
+      onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
+      title="拖动卡片到右侧资料盒可收藏"
+    >
       <div className="video-frame">
         {playing && item.embedUrl ? (
           <iframe src={item.embedUrl} title={item.title} allowFullScreen allow="autoplay; fullscreen" />
@@ -24,16 +30,7 @@ export function VideoCard({ item, id }: { item: VideoItem; id?: string }) {
                 alt=""
                 loading="lazy"
                 referrerPolicy="no-referrer"
-                draggable
-                onDragStart={(event) =>
-                  onImageDragStart(event, {
-                    imageUrl: item.coverUrl ?? item.url,
-                    thumbnailUrl: item.coverUrl,
-                    pageUrl: item.url,
-                    title: item.title,
-                    source: item.source,
-                  })
-                }
+                draggable={false}
               />
             ) : (
               <span className="cover-fallback">无封面</span>

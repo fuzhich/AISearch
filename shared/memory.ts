@@ -1,22 +1,19 @@
 import { browser } from 'wxt/browser';
+import type { ContentItem } from '../core/types';
 import type { SearchRecord } from '../core/intent/context';
 
 const MEMORY_KEY = 'searchMemory';
-const IMAGE_KEY = 'savedImages';
+const MATERIALS_KEY = 'materials';
 const PROFILE_KEY = 'memoryProfile';
 const MAX_RECORDS = 30;
-const MAX_IMAGES = 20;
+const MAX_MATERIALS = 30;
 const DEDUPE_WINDOW_MS = 15_000;
 
 export type { SearchRecord };
 
-export interface ImageMemory {
+export interface StoredMaterial {
   id: string;
-  imageUrl: string;
-  thumbnailUrl?: string;
-  pageUrl: string;
-  title: string;
-  source: string;
+  item: ContentItem;
   timestamp: number;
 }
 
@@ -58,37 +55,39 @@ export async function deleteMemory(timestamp: number): Promise<void> {
 }
 
 export async function clearMemory(): Promise<void> {
-  await browser.storage.local.remove([MEMORY_KEY, IMAGE_KEY]);
+  await browser.storage.local.remove([MEMORY_KEY, MATERIALS_KEY]);
 }
 
-export async function getImageMemories(): Promise<ImageMemory[]> {
-  const stored = await browser.storage.local.get(IMAGE_KEY);
-  const memories = stored[IMAGE_KEY];
-  return Array.isArray(memories) ? (memories as ImageMemory[]) : [];
+export async function getMaterials(): Promise<StoredMaterial[]> {
+  const stored = await browser.storage.local.get(MATERIALS_KEY);
+  const materials = stored[MATERIALS_KEY];
+  return Array.isArray(materials) ? (materials as StoredMaterial[]) : [];
 }
 
-export async function addImageMemory(
-  input: Omit<ImageMemory, 'id' | 'timestamp'>,
-): Promise<{ memory: ImageMemory; created: boolean }> {
-  const memories = await getImageMemories();
-  const existing = memories.find((memory) => memory.imageUrl === input.imageUrl);
-  if (existing) return { memory: existing, created: false };
+export async function addMaterial(
+  item: ContentItem,
+): Promise<{ material: StoredMaterial; created: boolean }> {
+  const materials = await getMaterials();
+  const existing = materials.find(
+    (material) => material.item.url === item.url && material.item.intent === item.intent,
+  );
+  if (existing) return { material: existing, created: false };
 
-  const memory: ImageMemory = {
-    ...input,
+  const material: StoredMaterial = {
     id: crypto.randomUUID(),
+    item,
     timestamp: Date.now(),
   };
   await browser.storage.local.set({
-    [IMAGE_KEY]: [memory, ...memories].slice(0, MAX_IMAGES),
+    [MATERIALS_KEY]: [material, ...materials].slice(0, MAX_MATERIALS),
   });
-  return { memory, created: true };
+  return { material, created: true };
 }
 
-export async function deleteImageMemory(id: string): Promise<void> {
-  const memories = await getImageMemories();
+export async function deleteMaterial(id: string): Promise<void> {
+  const materials = await getMaterials();
   await browser.storage.local.set({
-    [IMAGE_KEY]: memories.filter((memory) => memory.id !== id),
+    [MATERIALS_KEY]: materials.filter((material) => material.id !== id),
   });
 }
 

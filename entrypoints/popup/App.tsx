@@ -3,8 +3,6 @@ import { browser } from 'wxt/browser';
 import { getMemory, type SearchRecord } from '../../shared/memory';
 import { getSettings } from '../../shared/storage';
 
-type Panel = 'memory' | 'settings';
-
 export default function App() {
   const [query, setQuery] = useState('');
   const [llmReady, setLlmReady] = useState(false);
@@ -21,7 +19,7 @@ export default function App() {
     void getMemory().then((records) => setRecent(records.slice(0, 5)));
   }, []);
 
-  async function openResults(queryOverride?: string, panel?: Panel) {
+  async function openResults(queryOverride?: string, panel?: 'settings') {
     const url = new URL(browser.runtime.getURL('/results.html'));
     const trimmed = (queryOverride ?? '').trim();
     if (trimmed) url.searchParams.set('q', trimmed);
@@ -57,9 +55,6 @@ export default function App() {
         <div className="recent">
           <div className="recent-head">
             <span className="recent-label">最近搜索（AI 记忆）</span>
-            <button type="button" className="link" onClick={() => void openResults(undefined, 'memory')}>
-              查看全部
-            </button>
           </div>
           <div className="recent-chips">
             {recent.map((record) => (

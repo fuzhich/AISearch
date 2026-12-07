@@ -1,24 +1,25 @@
+import type { DragEvent } from 'react';
 import type { ImageItem } from '../core/types';
-import { onImageDragStart } from './drag';
+import { onItemDragStart } from './drag';
 
 export function ImageCard({ item, id }: { item: ImageItem; id?: string }) {
   return (
-    <a id={id} className="image-card" href={item.url} target="_blank" rel="noreferrer" title={item.title}>
+    <a
+      id={id}
+      className="image-card"
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      title={item.title}
+      draggable
+      onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
+    >
       <img
         src={item.thumbnailUrl ?? item.imageUrl}
         alt={item.title}
         loading="lazy"
         referrerPolicy="no-referrer"
-        draggable
-        onDragStart={(event) =>
-          onImageDragStart(event, {
-            imageUrl: item.imageUrl,
-            thumbnailUrl: item.thumbnailUrl,
-            pageUrl: item.url,
-            title: item.title,
-            source: item.source,
-          })
-        }
+        draggable={false}
       />
       <span className="image-title">{item.title}</span>
     </a>

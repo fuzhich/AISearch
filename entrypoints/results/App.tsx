@@ -1,18 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { browser } from 'wxt/browser';
 import type { ContentItem, Intent, IntentResult, SearchResult } from '../../core/types';
 import type { AnswerResult } from '../../core/answer/generate';
 import { buildSections } from '../../core/render/sections';
 import { sendMessage } from '../../shared/messaging';
 import { AIAnswerCard } from '../../ui/AIAnswerCard';
-import { MemoryChat } from '../../ui/MemoryChat';
-import { MemoryMuncher } from '../../ui/MemoryMuncher';
+import { MaterialsDock } from '../../ui/MaterialsDock';
 import { ArticleCard } from '../../ui/ArticleCard';
 import { ImageCard } from '../../ui/ImageCard';
 import { VideoCard } from '../../ui/VideoCard';
 import { LinkCard } from '../../ui/LinkCard';
 
-type Panel = 'memory' | 'settings' | null;
+type Panel = 'settings' | null;
 
 interface Turn {
   id: number;
@@ -29,22 +28,20 @@ interface Turn {
 
 const initialParams = new URLSearchParams(location.search);
 const initialQuery = initialParams.get('q')?.trim() ?? '';
-const initialPanelParam = initialParams.get('panel');
-const initialPanel: Panel =
-  initialPanelParam === 'memory' || initialPanelParam === 'settings' ? initialPanelParam : null;
+const initialPanel: Panel = initialParams.get('panel') === 'settings' ? 'settings' : null;
 
 export default function App() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState('');
   const [panel, setPanel] = useState<Panel>(initialPanel);
-  const [memoryVersion, setMemoryVersion] = useState(0);
-  const [pendingScroll, setPendingScroll] = useState<number | null>(null);
   const turnSeq = useRef(0);
   const startedRef = useRef(false);
   const turnRefs = useRef(new Map<number, HTMLDivElement>());
   const inputRef = useRef<HTMLInputElement>(null);
   const leftChatRef = useRef<HTMLDivElement>(null);
   const rightChatRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLElement>(null);
+  const activeSide = useRef<'left' | 'right' | null>(null);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -54,16 +51,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (pendingScroll === null) return;
-    const element = turnRefs.current.get(pendingScroll);
-    if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setPendingScroll(null);
-  }, [turns, pendingScroll]);
-
-  useEffect(() => {
     if (turns.length === 0) return;
     leftChatRef.current?.scrollTo({ top: leftChatRef.current.scrollHeight, behavior: 'smooth' });
     rightChatRef.current?.scrollTo({ top: rightChatRef.current.scrollHeight, behavior: 'smooth' });
+    centerRef.current?.scrollTo({ top: centerRef.current.scrollHeight, behavior: 'smooth' });
   }, [turns]);
 
   function updateTurn(id: number, patch: Partial<Turn>) {
@@ -82,7 +73,6 @@ export default function App() {
 
     const id = ++turnSeq.current;
     setTurns((prev) => [...prev, { id, query, status: 'loading', answerLoading: false }]);
-    setPendingScroll(id);
 
     const classifyResponse = await sendMessage<IntentResult>({ type: 'classify', query });
     if (!classifyResponse.ok) {
@@ -103,7 +93,6 @@ export default function App() {
       updateTurn(id, { status: 'error', error: searchResponse.error });
       return;
     }
-    setMemoryVersion((version) => version + 1);
 
     const isDemo = query.toLowerCase() === 'demo';
     updateTurn(id, {
@@ -140,6 +129,30 @@ export default function App() {
     history.replaceState(null, '', url.toString());
   }
 
+  function focusTurn(id: number) {
+    const element = turnRefs.current.get(id);
+    if (!element) return;
+    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    element.classList.add('flash');
+    window.setTimeout(() => element.classList.remove('flash'), 1600);
+  }
+
+  function handleBubbleClick(event: MouseEvent<HTMLDivElement>, turnId: number) {
+    const target = event.target as HTMLElement;
+    if (target.closest('button, a, summary, input')) return;
+    focusTurn(turnId);
+  }
+
+  function handleSideScroll(side: 'left' | 'right') {
+    if (activeSide.current !== side) return;
+    const source = side === 'left' ? leftChatRef.current : rightChatRef.current;
+    const target = side === 'left' ? rightChatRef.current : leftChatRef.current;
+    if (!source || !target) return;
+    const sourceMax = Math.max(1, source.scrollHeight - source.clientHeight);
+    const targetMax = Math.max(0, target.scrollHeight - target.clientHeight);
+    target.scrollTop = (source.scrollTop / sourceMax) * targetMax;
+  }
+
   function handleCite(turn: Turn, index: number) {
     const source = turn.answer?.sources[index - 1];
     if (!source || !turn.items) return;
@@ -151,8 +164,6 @@ export default function App() {
     element.classList.add('flash');
     window.setTimeout(() => element.classList.remove('flash'), 1600);
   }
-
-  const busy = turns.some((turn) => turn.status === 'loading' || turn.answerLoading);
 
   const renderAnswer = (turn: Turn) => (
     <AIAnswerCard
@@ -172,13 +183,6 @@ export default function App() {
           <div className="top-actions">
             <button
               type="button"
-              className={`link ${panel === 'memory' ? 'active' : ''}`}
-              onClick={() => selectPanel(panel === 'memory' ? null : 'memory')}
-            >
-              记忆
-            </button>
-            <button
-              type="button"
               className={`link ${panel === 'settings' ? 'active' : ''}`}
               onClick={() => selectPanel(panel === 'settings' ? null : 'settings')}
             >
@@ -188,10 +192,24 @@ export default function App() {
         </header>
 
         <div className="stage">
-          <aside className="side-chat left">
+          <aside
+            className="side-chat left"
+            onMouseEnter={() => {
+              activeSide.current = 'left';
+            }}
+            onMouseLeave={() => {
+              if (activeSide.current === 'left') activeSide.current = null;
+            }}
+            onScroll={() => handleSideScroll('left')}
+          >
             <div className="side-scroll" ref={leftChatRef}>
               {turns.map((turn) => (
-                <div key={turn.id} className="side-msg">
+                <div
+                  key={turn.id}
+                  className="side-msg"
+                  onClick={(event) => handleBubbleClick(event, turn.id)}
+                  title="点击定位到对应搜索结果"
+                >
                   {turn.status === 'loading' ? (
                     <div className="ai-bubble thinking">正在思考…</div>
                   ) : (
@@ -202,12 +220,12 @@ export default function App() {
             </div>
           </aside>
 
-          <section className="center-results">
+          <section className="center-results" ref={centerRef}>
             {turns.length === 0 && (
               <div className="welcome">
                 <h1>有什么想知道的？</h1>
                 <p>
-                  底部输入任何问题或关键词：你的问题出现在右侧，AI 回答出现在左侧，搜索结果在中间——三者可以各自滚动，互不打扰。
+                  底部输入任何问题：你的问题出现在右侧、AI 回答出现在左侧、搜索结果在中间。点击任意气泡可定位到对应结果；把卡片拖进右侧「资料盒」，就收进了记忆。
                 </p>
               </div>
             )}
@@ -269,15 +287,31 @@ export default function App() {
             ))}
           </section>
 
-          <aside className="side-chat right">
+          <aside
+            className="side-chat right"
+            onMouseEnter={() => {
+              activeSide.current = 'right';
+            }}
+            onMouseLeave={() => {
+              if (activeSide.current === 'right') activeSide.current = null;
+            }}
+            onScroll={() => handleSideScroll('right')}
+          >
             <div className="side-scroll" ref={rightChatRef}>
               {turns.map((turn) => (
-                <div key={turn.id} className="side-msg">
+                <div
+                  key={turn.id}
+                  className="side-msg"
+                  onClick={(event) => handleBubbleClick(event, turn.id)}
+                  title="点击定位到对应搜索结果"
+                >
                   <div className="user-bubble">{turn.query}</div>
                 </div>
               ))}
             </div>
           </aside>
+
+          <MaterialsDock />
         </div>
 
         <form className="composer-bar" onSubmit={submit}>
@@ -293,30 +327,15 @@ export default function App() {
         </form>
       </div>
 
-      <MemoryMuncher
-        onActivate={() => selectPanel(panel === 'memory' ? null : 'memory')}
-        onSaved={() => setMemoryVersion((version) => version + 1)}
-      />
-
-      {panel && (
+      {panel === 'settings' && (
         <aside className="side-pane">
           <div className="pane-head">
-            <span className="pane-title">{panel === 'memory' ? 'AI 记忆' : '设置'}</span>
+            <span className="pane-title">设置</span>
             <button type="button" className="pane-close" onClick={() => selectPanel(null)}>
               ✕
             </button>
           </div>
-          {panel === 'memory' ? (
-            <div className="pane-body">
-              <MemoryChat
-                refreshToken={memoryVersion}
-                searching={busy}
-                onSearch={(query) => void ask(query)}
-              />
-            </div>
-          ) : (
-            <iframe className="pane-iframe" src={browser.runtime.getURL('/options.html')} title="AISearch 设置" />
-          )}
+          <iframe className="pane-iframe" src={browser.runtime.getURL('/options.html')} title="AISearch 设置" />
         </aside>
       )}
     </div>

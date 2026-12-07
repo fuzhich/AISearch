@@ -512,6 +512,7 @@ main {
 
 .side-chat .side-msg {
   animation: side-msg-in 0.25s ease;
+  cursor: pointer;
 }
 
 .side-chat .side-msg:nth-child(3n) { margin-top: 14px; }
@@ -606,7 +607,7 @@ main {
   font-size: 14px;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1320px) {
   .side-chat {
     display: none;
   }
@@ -625,6 +626,7 @@ main {
   }
 
   .composer-bar {
+    left: 50%;
     width: calc(100vw - 24px);
   }
 }
@@ -647,10 +649,14 @@ main {
   max-width: none;
 }
 
+.workspace.with-pane .materials-dock {
+  display: none;
+}
+
 .composer-bar {
   position: fixed;
   bottom: 20px;
-  left: 50%;
+  left: calc(50% - 90px);
   transform: translateX(-50%);
   width: min(680px, calc(100vw - 40px));
   display: flex;

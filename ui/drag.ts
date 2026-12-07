@@ -1,28 +1,21 @@
 import type { DragEvent } from 'react';
+import type { ContentItem, ImageItem } from '../core/types';
 
-export const IMAGE_DRAG_TYPE = 'application/x-aisearch-image';
+export const ITEM_DRAG_TYPE = 'application/x-aisearch-item';
 
-export interface ImageDragPayload {
-  imageUrl: string;
-  thumbnailUrl?: string;
-  pageUrl: string;
-  title: string;
-  source: string;
-}
-
-export function onImageDragStart(event: DragEvent<HTMLImageElement>, payload: ImageDragPayload) {
+export function onItemDragStart(event: DragEvent<HTMLElement>, item: ContentItem) {
   event.dataTransfer.effectAllowed = 'copy';
-  event.dataTransfer.setData(IMAGE_DRAG_TYPE, JSON.stringify(payload));
-  if (payload.imageUrl.startsWith('http')) {
-    event.dataTransfer.setData('text/uri-list', payload.imageUrl);
+  event.dataTransfer.setData(ITEM_DRAG_TYPE, JSON.stringify(item));
+  if (item.url.startsWith('http')) {
+    event.dataTransfer.setData('text/uri-list', item.url);
   }
 }
 
-export function readImageDrag(event: DragEvent): ImageDragPayload | null {
-  const raw = event.dataTransfer.getData(IMAGE_DRAG_TYPE);
+export function readDroppedItem(event: DragEvent): ContentItem | null {
+  const raw = event.dataTransfer.getData(ITEM_DRAG_TYPE);
   if (raw) {
     try {
-      return JSON.parse(raw) as ImageDragPayload;
+      return JSON.parse(raw) as ContentItem;
     } catch {
       // fall through to uri-list
     }
@@ -30,7 +23,15 @@ export function readImageDrag(event: DragEvent): ImageDragPayload | null {
 
   const uri = event.dataTransfer.getData('text/uri-list') || event.dataTransfer.getData('text/plain');
   if (uri && /^(https?:|data:image\/)/.test(uri)) {
-    return { imageUrl: uri, pageUrl: uri, title: '拖入的图片', source: '拖放' };
+    const image: ImageItem = {
+      intent: 'image',
+      id: uri,
+      title: '拖入的图片',
+      url: uri,
+      source: '拖放',
+      imageUrl: uri,
+    };
+    return image;
   }
   return null;
 }

@@ -39,7 +39,7 @@ export function buildMemoryPrompt(
   query: string,
   profile: string,
   candidates: SearchRecord[],
-  savedImageTitles: string[] = [],
+  materialTitles: string[] = [],
 ): string {
   const profileText = profile.trim() || '（暂无）';
 
@@ -55,9 +55,9 @@ export function buildMemoryPrompt(
         .join('\n')
     : '（暂无）';
 
-  const imageLines = savedImageTitles.length
-    ? savedImageTitles.map((title, index) => `${index + 1}. ${title}`).join('\n')
+  const materialLines = materialTitles.length
+    ? materialTitles.map((title, index) => `${index + 1}. ${title}`).join('\n')
     : '（暂无）';
 
-  return `【用户关注摘要】\n${profileText}\n\n【用户收进记忆的图片】\n${imageLines}\n\n【候选搜索记忆（旧→新）】\n${memoryLines}\n\n【当前查询】\n${query}`;
+  return `【用户关注摘要】\n${profileText}\n\n【用户收藏的资料】\n${materialLines}\n\n【候选搜索记忆（旧→新）】\n${memoryLines}\n\n【当前查询】\n${query}`;
 }

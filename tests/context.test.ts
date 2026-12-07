@@ -53,9 +53,9 @@ describe('buildMemoryPrompt（记忆 = 分层 prompt）', () => {
     expect(prompt).toContain('黑洞 视频（原始查询：它）');
   });
 
-  it('包含用户收进记忆的图片标题', () => {
+  it('包含用户收藏的资料标题', () => {
     const prompt = buildMemoryPrompt('猫', '', [], ['猫猫（Bing 图片）']);
-    expect(prompt).toContain('【用户收进记忆的图片】');
+    expect(prompt).toContain('【用户收藏的资料】');
     expect(prompt).toContain('猫猫（Bing 图片）');
   });
 });

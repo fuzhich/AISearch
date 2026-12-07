@@ -69,8 +69,8 @@ export default function App() {
     window.setTimeout(() => setSaved(false), 2000);
   }
 
-  function openMemoryPage() {
-    void browser.tabs.create({ url: `${browser.runtime.getURL('/results.html')}?panel=memory` });
+  function openResultsPage() {
+    void browser.tabs.create({ url: browser.runtime.getURL('/results.html') });
   }
 
   if (!loaded) return null;
@@ -207,8 +207,8 @@ export default function App() {
               <button type="button" className="primary" onClick={() => void save()}>
                 保存
               </button>
-              <button type="button" className="secondary" onClick={openMemoryPage}>
-                管理记忆…
+              <button type="button" className="secondary" onClick={openResultsPage}>
+                打开搜索页
               </button>
               <button
                 type="button"

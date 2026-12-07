@@ -27,17 +27,18 @@ vi.mock('wxt/browser', () => ({
 }));
 
 import {
-  addImageMemory,
+  addMaterial,
   addMemory,
   clearMemory,
-  deleteImageMemory,
+  deleteMaterial,
   deleteMemory,
-  getImageMemories,
+  getMaterials,
   getMemory,
   getMemoryProfile,
   saveMemoryProfile,
   updateMemory,
 } from '../shared/memory';
+import type { ContentItem } from '../core/types';
 import type { SearchRecord } from '../core/intent/context';
 
 function record(effectiveQuery: string, timestamp: number, query = effectiveQuery): SearchRecord {
@@ -94,35 +95,36 @@ describe('记忆存储', () => {
   });
 });
 
-describe('图片记忆', () => {
-  const payload = {
-    imageUrl: 'https://example.com/cat.jpg',
-    pageUrl: 'https://example.com/cat',
-    title: '猫猫',
-    source: 'Bing 图片',
+describe('资料盒', () => {
+  const articleItem: ContentItem = {
+    intent: 'article',
+    id: 'a1',
+    title: '黑洞_百科',
+    url: 'https://example.com/blackhole',
+    source: 'Bing',
   };
 
-  it('新增图片记忆并按图片 URL 去重', async () => {
-    const first = await addImageMemory(payload);
+  it('新增资料并按 URL+意图去重', async () => {
+    const first = await addMaterial(articleItem);
     expect(first.created).toBe(true);
-    const second = await addImageMemory(payload);
+    const second = await addMaterial(articleItem);
     expect(second.created).toBe(false);
-    const images = await getImageMemories();
-    expect(images).toHaveLength(1);
-    expect(images[0]).toMatchObject({ title: '猫猫', source: 'Bing 图片' });
+    const stored = await getMaterials();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]!.item.title).toBe('黑洞_百科');
   });
 
-  it('删除单条图片记忆', async () => {
-    const { memory } = await addImageMemory(payload);
-    await deleteImageMemory(memory.id);
-    expect(await getImageMemories()).toHaveLength(0);
+  it('删除单条资料', async () => {
+    const { material: created } = await addMaterial(articleItem);
+    await deleteMaterial(created.id);
+    expect(await getMaterials()).toHaveLength(0);
   });
 
-  it('清空记忆同时清除搜索记录与图片', async () => {
+  it('清空记忆同时清除搜索记录与资料', async () => {
     await addMemory(record('黑洞', 9000));
-    await addImageMemory(payload);
+    await addMaterial(articleItem);
     await clearMemory();
     expect(await getMemory()).toHaveLength(0);
-    expect(await getImageMemories()).toHaveLength(0);
+    expect(await getMaterials()).toHaveLength(0);
   });
 });

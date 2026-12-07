@@ -3,7 +3,7 @@ import type { MessageResponse, ExtensionMessage } from '../shared/messaging';
 import { getSettings } from '../shared/storage';
 import {
   addMemory,
-  getImageMemories,
+  getMaterials,
   getMemory,
   getMemoryProfile,
   saveMemoryProfile,
@@ -66,11 +66,11 @@ async function handleClassify(query: string) {
   const records = settings.memoryEnabled ? await getMemory() : [];
   const candidates = selectContextRecords(records, settings.contextWindow);
   const profile = settings.memoryEnabled ? await getMemoryProfile() : '';
-  const savedImages = settings.memoryEnabled
-    ? (await getImageMemories()).slice(0, 5).map((memory) => `${memory.title}（${memory.source}）`)
+  const materials = settings.memoryEnabled
+    ? (await getMaterials()).slice(0, 5).map((stored) => `${stored.item.title}（${stored.item.source}）`)
     : [];
 
-  const result = await classifyQuery(query, settings, { profile, candidates, savedImages });
+  const result = await classifyQuery(query, settings, { profile, candidates, materials });
 
   let memoryRecorded = false;
   if (settings.memoryEnabled && !/^demo$/i.test(query.trim())) {
