@@ -17,6 +17,7 @@ const rawIntentSchema = z.object({
   reason: z.string().optional(),
   rewrittenQuery: z.string().optional(),
   usedContext: z.boolean().optional(),
+  usedMemoryIds: z.array(z.number()).optional(),
 });
 
 export function normalizeIntent(value: string): Intent | null {
@@ -39,6 +40,9 @@ export function parseLlmIntent(rawText: string): IntentResult {
   const intent = normalizeIntent(parsed.intent);
   if (!intent) throw new Error(`无法识别的意图: ${parsed.intent}`);
   const rewrittenQuery = parsed.rewrittenQuery?.trim();
+  const usedMemoryIds = (parsed.usedMemoryIds ?? []).filter(
+    (id) => Number.isInteger(id) && id > 0,
+  );
   return {
     intent,
     confidence: parsed.confidence ?? 0.7,
@@ -46,5 +50,6 @@ export function parseLlmIntent(rawText: string): IntentResult {
     reason: parsed.reason,
     rewrittenQuery: rewrittenQuery || undefined,
     usedContext: parsed.usedContext ?? false,
+    usedMemoryIds: usedMemoryIds.length > 0 ? usedMemoryIds : undefined,
   };
 }

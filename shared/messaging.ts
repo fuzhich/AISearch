@@ -3,7 +3,8 @@ import type { Intent, IntentResult, SearchResult } from '../core/types';
 
 export type ExtensionMessage =
   | { type: 'classify'; query: string }
-  | { type: 'search'; query: string; effectiveQuery: string; intent: Intent };
+  | { type: 'search'; query: string; effectiveQuery: string; intent: Intent }
+  | { type: 'summarize-memory' };
 
 export type MessageResponse<T> = { ok: true; data: T } | { ok: false; error: string };
 

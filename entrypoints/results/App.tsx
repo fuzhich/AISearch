@@ -83,6 +83,7 @@ export default function App() {
 
   const sections = intentResult && searchResult ? buildSections(intentResult.intent, searchResult.items) : [];
   const contextQueries = intentResult?.contextQueries ?? [];
+  const usedMemoryIds = new Set(intentResult?.usedMemoryIds ?? []);
 
   return (
     <div className="page">
@@ -114,6 +115,7 @@ export default function App() {
             <span className="intent-source">
               {intentResult.source === 'llm' ? 'LLM 识别' : '规则识别'}
             </span>
+            {intentResult.memoryRecorded && <span className="memory-badge">已记入记忆</span>}
             {intentResult.usedContext && intentResult.rewrittenQuery && (
               <button
                 type="button"
@@ -142,11 +144,19 @@ export default function App() {
 
         {intentResult && showContext && contextQueries.length > 0 && (
           <div className="context-panel">
-            <div className="context-title">本次可用的上下文（旧→新，共 {contextQueries.length} 条）</div>
+            <div className="context-title">
+              本次候选上下文（旧→新，共 {contextQueries.length} 条；LLM 选中的标记为「本次使用」）
+            </div>
             <ol className="context-list">
-              {contextQueries.map((item, index) => (
-                <li key={`${index}-${item}`}>{item}</li>
-              ))}
+              {contextQueries.map((item, index) => {
+                const used = usedMemoryIds.has(index + 1);
+                return (
+                  <li key={`${index}-${item}`} className={used ? 'used' : ''}>
+                    {item}
+                    {used && <span className="used-tag">本次使用</span>}
+                  </li>
+                );
+              })}
             </ol>
             <button type="button" className="link" onClick={openMemory}>
               查看 / 修改记忆 →

@@ -1,23 +1,53 @@
-export const SYSTEM_PROMPT = `你是搜索意图分类器，负责结合用户最近的搜索上下文理解本次查询。
-任务：
-1. 将本次查询分类为以下五类之一（article 为默认）：
+import { INTENT_LABELS } from '../types';
+import type { SearchRecord } from './context';
+
+/**
+ * 记忆 = prompt 管理：
+ *   L1 角色与规则（本常量，procedural）
+ *   L2 用户关注摘要（semantic，反思产物）
+ *   L3 候选搜索记忆（episodic，按编号提供，LLM 自行检索选用）
+ *   L4 当前查询（working memory 的焦点，置于末尾）
+ */
+export const SYSTEM_PROMPT = `你是搜索意图分类器，同时负责上下文记忆的检索与使用。
+你会收到三部分信息：【用户关注摘要】（长期记忆）、【候选搜索记忆】（带编号，旧→新）、【当前查询】。
+
+规则：
+1. 将当前查询分类为以下五类之一（article 为默认）：
    - article: 想阅读文章、资讯、知识、百科解释
    - image: 想找图片、壁纸、照片、图集
    - video: 想观看视频、短片、剧集、直播回放
    - site: 想访问某个特定网站、官网、平台
    - download: 想下载软件、安装包、文件资源
-2. 判断本次查询是否承接了搜索历史（指代"它/这个/再来点"、追问、省略主语等）。
-   - 若是：把 rewrittenQuery 改写为不依赖上下文、可直接检索的独立查询（如历史是「黑洞」，本次是「它的视频」，则改写为「黑洞 视频」），usedContext 为 true。
-   - 若是全新话题：忽略历史，rewrittenQuery 原样返回本次查询，usedContext 为 false。
+2. 只在与当前查询相关、且当前查询依赖上下文时（指代"它/这个"、追问、省略主语等）使用候选记忆，并输出 usedMemoryIds（选中的编号数组，可多选；未使用则输出空数组）。全新话题必须忽略全部记忆。
+3. 使用了记忆时，把 rewrittenQuery 改写为不依赖上下文、可直接检索的独立查询；未使用记忆时，rewrittenQuery 原样返回当前查询。
+4. usedContext 与是否使用记忆保持一致。
 
 只输出一个 JSON 对象，不要输出任何其他内容。格式：
-{"intent":"article|image|video|site|download","confidence":0到1之间的小数,"rewrittenQuery":"改写后的查询","usedContext":true或false,"reason":"一句话理由"}`;
+{"intent":"article|image|video|site|download","confidence":0到1之间的小数,"rewrittenQuery":"改写后的查询","usedContext":true或false,"usedMemoryIds":[1,2],"reason":"一句话理由"}`;
 
-export function buildHistoryLines(history: string[]): string {
-  if (history.length === 0) return '（无历史）';
-  return history.map((query, index) => `${index + 1}. ${query}`).join('\n');
+function formatMemoryTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${month}/${day} ${hours}:${minutes}`;
 }
 
-export function buildContextUserPrompt(query: string, history: string[]): string {
-  return `最近搜索历史（旧→新）：\n${buildHistoryLines(history)}\n\n本次查询：${query}`;
+export function buildMemoryPrompt(query: string, profile: string, candidates: SearchRecord[]): string {
+  const profileText = profile.trim() || '（暂无）';
+
+  const memoryLines = candidates.length
+    ? candidates
+        .map((record, index) => {
+          const label = INTENT_LABELS[record.intent];
+          const effective = record.effectiveQuery.trim();
+          const base = `${index + 1}. [${formatMemoryTime(record.timestamp)} · ${label}] ${effective}`;
+          const original = record.query.trim();
+          return original && original !== effective ? `${base}（原始查询：${original}）` : base;
+        })
+        .join('\n')
+    : '（暂无）';
+
+  return `【用户关注摘要】\n${profileText}\n\n【候选搜索记忆（旧→新）】\n${memoryLines}\n\n【当前查询】\n${query}`;
 }

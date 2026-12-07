@@ -8,7 +8,7 @@
 - 图片：画廊式网格
 - 视频：页内直接播放（B站官方播放器嵌入）
 - 特定网站 / 下载资源：直达卡片（真实来源适配器在后续阶段接入）
-- AI 记忆：搜索默认自动记入记忆；最近的记忆作为上下文自动改写后续查询（如先搜「黑洞」再搜「它的视频」→ 按「黑洞 视频」检索）；提供记忆管理页（查看详情、编辑、删除）与上下文窗口设置
+- AI 记忆：搜索默认自动记入记忆；按 CoALA 分层做"记忆 = prompt 管理"——工作记忆（每次组装的 prompt）、情景记忆（搜索记录，LLM 按编号检索选用）、语义记忆（LLM 反思生成的用户关注摘要）；支持记忆管理页（查看/编辑/删除）、上下文窗口设置与摘要生成
 
 目标：减少跨站跳转与广告干扰，把"答案 + 内容消费"收进一个页面。
 
@@ -43,7 +43,9 @@ AISearch/
 ├── entrypoints/          # Chrome 入口：background / popup / results / memory / options
 ├── core/
 │   ├── types.ts          # 契约：Intent / ContentItem / SearchResult
-│   ├── intent/           # 意图识别：LLM + zod 校验 + 规则兜底
+│   ├── intent/           # 意图识别：LLM + 记忆 prompt 组装 + zod 校验 + 规则兜底
+│   ├── memory/           # 记忆反思：用户关注摘要生成
+│   ├── llm/              # OpenAI 兼容 chat 公共封装
 │   ├── search/           # 检索适配器与注册表（bing / bing-images / bilibili / demo）
 │   └── render/           # 意图 → 分组视图
 ├── ui/                   # 卡片组件（文章/图片/视频/链接）

@@ -28,6 +28,18 @@ describe('parseLlmIntent', () => {
     expect(result.rewrittenQuery).toBeUndefined();
   });
 
+  it('解析 LLM 选用的记忆编号', () => {
+    const result = parseLlmIntent(
+      '{"intent":"video","usedContext":true,"usedMemoryIds":[1,3],"rewrittenQuery":"黑洞 视频"}',
+    );
+    expect(result.usedMemoryIds).toEqual([1, 3]);
+  });
+
+  it('过滤非法记忆编号', () => {
+    const result = parseLlmIntent('{"intent":"video","usedMemoryIds":[0,-1,2.5,2]}');
+    expect(result.usedMemoryIds).toEqual([2]);
+  });
+
   it('解析带 markdown 代码围栏的 JSON', () => {
     const result = parseLlmIntent('```json\n{"intent":"image"}\n```');
     expect(result.intent).toBe('image');

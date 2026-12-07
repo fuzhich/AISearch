@@ -21,6 +21,10 @@ export interface IntentResult {
   usedContext?: boolean;
   /** 本次识别可用的上下文查询（旧→新），用于 UI 展示 */
   contextQueries?: string[];
+  /** LLM 本次选用的候选记忆编号（从 1 开始，对应 contextQueries 顺序） */
+  usedMemoryIds?: number[];
+  /** 本次查询是否已写入记忆 */
+  memoryRecorded?: boolean;
 }
 
 interface BaseItem {

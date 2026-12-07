@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { selectContextQueries, type SearchRecord } from '../core/intent/context';
-import { buildContextUserPrompt, buildHistoryLines } from '../core/intent/prompt';
+import { buildMemoryPrompt } from '../core/intent/prompt';
 
-function record(effectiveQuery: string, timestamp: number): SearchRecord {
-  return { query: effectiveQuery, effectiveQuery, intent: 'article', timestamp };
+function record(effectiveQuery: string, timestamp: number, query = effectiveQuery): SearchRecord {
+  return { query, effectiveQuery, intent: 'article', timestamp };
 }
 
 describe('selectContextQueries', () => {
@@ -27,16 +27,29 @@ describe('selectContextQueries', () => {
   });
 });
 
-describe('buildContextUserPrompt', () => {
-  it('包含历史与本次查询', () => {
-    const prompt = buildContextUserPrompt('它的视频', ['黑洞', '黑洞的图片']);
-    expect(prompt).toContain('1. 黑洞');
-    expect(prompt).toContain('2. 黑洞的图片');
-    expect(prompt).toContain('本次查询：它的视频');
+describe('buildMemoryPrompt（记忆 = 分层 prompt）', () => {
+  it('包含关注摘要、编号记忆与当前查询', () => {
+    const prompt = buildMemoryPrompt('它的视频', '- 用户关注黑洞科普', [
+      record('黑洞', 1_700_000_000_000),
+      record('黑洞 图片', 1_700_000_100_000),
+    ]);
+    expect(prompt).toContain('【用户关注摘要】');
+    expect(prompt).toContain('- 用户关注黑洞科普');
+    expect(prompt).toContain('1. ');
+    expect(prompt).toContain('2. ');
+    expect(prompt).toContain('【当前查询】\n它的视频');
   });
 
-  it('空历史给出占位提示', () => {
-    expect(buildHistoryLines([])).toBe('（无历史）');
-    expect(buildContextUserPrompt('黑洞', [])).toContain('（无历史）');
+  it('无摘要与无记忆时给出占位', () => {
+    const prompt = buildMemoryPrompt('黑洞', '', []);
+    expect(prompt).toContain('（暂无）');
+    expect(prompt).toContain('【当前查询】\n黑洞');
+  });
+
+  it('生效查询与原始查询不同时附带原始查询', () => {
+    const prompt = buildMemoryPrompt('它的视频', '', [
+      record('黑洞 视频', 1_700_000_000_000, '它'),
+    ]);
+    expect(prompt).toContain('黑洞 视频（原始查询：它）');
   });
 });
