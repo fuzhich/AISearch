@@ -6,6 +6,7 @@ export default defineConfig({
     name: 'AISearch',
     description: '意图驱动的搜索结果统一渲染层',
     permissions: ['storage'],
+    optional_host_permissions: ['<all_urls>'],
     host_permissions: [
       'https://cn.bing.com/*',
       'https://www.bing.com/*',

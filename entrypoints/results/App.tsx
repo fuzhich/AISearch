@@ -712,7 +712,9 @@ function MaterialMessage({
           ? item.coverUrl
           : item.intent === 'map'
             ? item.mapImageUrl
-            : undefined;
+            : item.intent === 'article'
+              ? item.imageUrl
+              : undefined;
 
   return (
     <div className="material-bubble">
@@ -800,7 +802,7 @@ function renderCard(item: ContentItem, turnId: number, onOpen: (item: ContentIte
     case 'video':
       return <VideoCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'audio':
-      return <AudioCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
+      return <AudioCard key={item.id} id={anchorId} item={item} />;
     case 'map':
       return <MapCard key={item.id} id={anchorId} item={item} onOpen={() => onOpen(item)} />;
     case 'site':

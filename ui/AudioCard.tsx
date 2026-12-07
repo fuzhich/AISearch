@@ -5,11 +5,9 @@ import { onItemDragStart } from './drag';
 export function AudioCard({
   item,
   id,
-  onOpen,
 }: {
   item: AudioItem;
   id?: string;
-  onOpen?: () => void;
 }) {
   const [playing, setPlaying] = useState(false);
 
@@ -20,11 +18,11 @@ export function AudioCard({
       draggable
       onDragStart={(event: DragEvent<HTMLElement>) => onItemDragStart(event, item)}
       onClick={(event: MouseEvent<HTMLElement>) => {
-        if (!onOpen) return;
         event.preventDefault();
-        onOpen();
+        if (item.audioUrl) setPlaying(true);
+        else window.open(item.url, '_blank', 'noopener');
       }}
-      title="点击在中间栏打开，拖动可加入对话"
+      title={item.audioUrl ? '点击播放，标题链接可打开原页；拖动可加入对话' : '点击打开原页；拖动可加入对话'}
     >
       <div className="audio-cover">
         {item.coverUrl ? (

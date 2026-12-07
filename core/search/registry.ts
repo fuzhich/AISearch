@@ -1,6 +1,9 @@
+import { browser } from 'wxt/browser';
 import type { Intent, SearchResult } from '../types';
 import type { SearchBackend } from './types';
 import { mergeItems } from './merge';
+import { enrichArticleImages } from './enrich';
+import { getSettings } from '../../shared/storage';
 import { bingBackend } from './adapters/bing';
 import { bingImagesBackend } from './adapters/bing-images';
 import { bilibiliBackend } from './adapters/bilibili';
@@ -41,5 +44,15 @@ export async function searchByIntent(query: string, intent: Intent): Promise<Sea
     }),
   );
 
-  return { items: mergeItems(groups), errors };
+  let items = mergeItems(groups);
+  try {
+    const settings = await getSettings();
+    if (settings.articleImagesEnabled) {
+      const granted = await browser.permissions.contains({ origins: ['<all_urls>'] });
+      if (granted) items = await enrichArticleImages(items, 6);
+    }
+  } catch (error) {
+    console.warn('[AISearch] 文章配图抓取失败:', error);
+  }
+  return { items, errors };
 }

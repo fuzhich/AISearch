@@ -70,6 +70,16 @@ export default function App() {
     window.setTimeout(() => setSaved(false), 2000);
   }
 
+  async function toggleArticleImages(enabled: boolean) {
+    if (!enabled) {
+      await browser.permissions.remove({ origins: ['<all_urls>'] });
+      setSettings((prev) => ({ ...prev, articleImagesEnabled: false }));
+      return;
+    }
+    const granted = await browser.permissions.request({ origins: ['<all_urls>'] });
+    setSettings((prev) => ({ ...prev, articleImagesEnabled: granted }));
+  }
+
   function openResultsPage() {
     void browser.tabs.create({ url: browser.runtime.getURL('/results.html') });
   }
@@ -92,7 +102,7 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="side-foot">v0.1.0 · Phase 13</div>
+        <div className="side-foot">v0.1.0 · Phase 14</div>
       </aside>
 
       <main className="content">
@@ -306,6 +316,19 @@ export default function App() {
               与 Bing 结果去重合并，摘要与正文质量更高。
             </p>
 
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={settings.articleImagesEnabled}
+                onChange={(event) => void toggleArticleImages(event.target.checked)}
+              />
+              为文章卡片抓取网页配图（需授权访问网站）
+            </label>
+            <p className="hint">
+              开启后最多为前 6 篇文章读取网页头部的配图地址（og:image / twitter:image），
+              仅抓取图片 URL，不保存或上传网页内容；关闭时会撤销该授权。
+            </p>
+
             <label>
               Pexels API Key（可选）
               <input
@@ -342,7 +365,7 @@ export default function App() {
           <section>
             <h2>关于</h2>
             <p className="hint">
-              AISearch v0.1.0 · Phase 13。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
+              AISearch v0.1.0 · Phase 14。数据来源：Bing 网页 / Bing 图片 / 哔哩哔哩 /
               Audius 音乐 / 高德地图（可选）/ DeepSeek 搜索（可选）/ Pexels（可选）。
             </p>
             <p className="hint">

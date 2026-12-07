@@ -181,9 +181,10 @@ describe('executeAgentTool · search', () => {
       3,
     );
 
-    expect(calls).toEqual(['article', 'audio']);
+    expect(calls).toEqual(['audio']);
     expect(state.primaryIntent).toBe('audio');
-    expect(state.items.some((item) => item.intent === 'audio')).toBe(true);
+    expect(state.items).toHaveLength(1);
+    expect(state.items.every((item) => item.intent === 'audio')).toBe(true);
     expect(output).toContain('自动补充');
   });
 

@@ -200,8 +200,13 @@ async function runSearchTool(
     state.effectiveQuery = query;
   }
 
-  const result = await deps.search(query, rawIntent);
-  const supplement = supplementalIntent ? await deps.search(query, supplementalIntent) : null;
+  // 音乐查询只给音乐卡：误标为 article 时直接用 audio 检索，不再混入文章
+  const primaryIntent = supplementalIntent === 'audio' ? 'audio' : rawIntent;
+  const result = await deps.search(query, primaryIntent);
+  const supplement =
+    supplementalIntent && supplementalIntent !== 'audio'
+      ? await deps.search(query, supplementalIntent)
+      : null;
   state.searchErrors.push(...result.errors, ...(supplement?.errors ?? []));
 
   const combined = [...result.items, ...(supplement?.items ?? [])];

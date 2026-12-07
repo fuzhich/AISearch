@@ -22,6 +22,8 @@ export interface Settings {
   deepseekSearchEnabled: boolean;
   /** 高德地图 Web 服务 Key（可选，地图意图渲染依赖它） */
   amapKey: string;
+  /** 是否为文章卡片抓取网页配图（需要 optional <all_urls> 权限） */
+  articleImagesEnabled: boolean;
 }
 
 export interface ProviderPreset {
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   searchMaxPerRound: 10,
   deepseekSearchEnabled: true,
   amapKey: '',
+  articleImagesEnabled: false,
 };
 
 export async function getSettings(): Promise<Settings> {

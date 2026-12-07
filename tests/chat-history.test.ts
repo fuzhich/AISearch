@@ -74,6 +74,23 @@ describe('会话历史存储', () => {
     expect(sessions[0]!.id).toBe(`s${MAX_SESSIONS + 4}`);
   });
 
+  it('单个会话不限制条目数', async () => {
+    const turns = Array.from({ length: 40 }, (_, index) => ({
+      id: index + 1,
+      query: `问题${index}`,
+      createdAt: 1000 + index,
+      status: 'done' as const,
+    }));
+    await upsertSession({
+      id: 'long',
+      title: '长对话',
+      createdAt: 1000,
+      updatedAt: 2000,
+      turns,
+    });
+    expect((await getSession('long'))?.turns).toHaveLength(40);
+  });
+
   it('删除会话', async () => {
     await upsertSession(makeSession('a', 1000));
     await upsertSession(makeSession('b', 2000));

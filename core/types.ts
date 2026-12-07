@@ -53,6 +53,8 @@ interface BaseItem {
 export interface ArticleItem extends BaseItem {
   intent: 'article';
   excerpt?: string;
+  /** 网页配图（og:image 等，需用户授权后抓取） */
+  imageUrl?: string;
 }
 
 export interface ImageItem extends BaseItem {
