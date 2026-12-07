@@ -5,6 +5,7 @@ import { selectContextRecords } from '../intent/context';
 import type { AnswerSource } from '../answer/generate';
 import { buildSources } from '../answer/generate';
 import { mergeItems } from '../search/merge';
+import { classifyByRules } from '../intent/rules';
 
 export interface AgentMaterial {
   /** 1 起始的会话资料编号（与 UI 中资料顺序一致） */
@@ -179,7 +180,14 @@ async function runSearchTool(
   const query = typeof args.query === 'string' ? args.query.trim().slice(0, 120) : '';
   if (!query) return '缺少 query 参数。';
 
-  const intent = isIntent(args.intent) ? args.intent : 'article';
+  const rawIntent = isIntent(args.intent) ? args.intent : 'article';
+  const ruleIntent = classifyByRules(query).intent;
+  const supplementalIntent =
+    rawIntent === 'article' && (ruleIntent === 'audio' || ruleIntent === 'map')
+      ? ruleIntent
+      : null;
+  const intent = supplementalIntent ?? rawIntent;
+
   const rawLimit = Number(args.limit);
   const limit = Math.min(
     15,
@@ -192,9 +200,12 @@ async function runSearchTool(
     state.effectiveQuery = query;
   }
 
-  const result = await deps.search(query, intent);
-  state.searchErrors.push(...result.errors);
-  const added = result.items.slice(0, Math.min(limit, input.maxPerSearch));
+  const result = await deps.search(query, rawIntent);
+  const supplement = supplementalIntent ? await deps.search(query, supplementalIntent) : null;
+  state.searchErrors.push(...result.errors, ...(supplement?.errors ?? []));
+
+  const combined = [...result.items, ...(supplement?.items ?? [])];
+  const added = prioritizeByIntent(combined, intent, Math.min(limit, input.maxPerSearch));
   state.items = mergeItems([state.items, added], input.maxTotalItems);
   state.sources = buildSources(state.items, 8);
 
@@ -209,8 +220,41 @@ async function runSearchTool(
     return `${prefix}${item.title}（${item.source}，${INTENT_LABELS[item.intent]}）${excerpt}`;
   });
 
-  const header = `检索「${query}」（${INTENT_LABELS[intent]}）返回 ${added.length} 条，当前合计 ${state.items.length} 条。`;
-  return `${header}\n${lines.join('\n') || '（本次没有检索到结果）'}`;
+  const lacksNative =
+    (intent === 'audio' || intent === 'map') && !added.some((item) => item.intent === intent);
+  const missingHint = lacksNative
+    ? intent === 'map'
+      ? '\n（地图资源暂无结果：需在设置 → 数据源配置高德地图 Key；以下为网页索引）'
+      : '\n（音乐资源暂无结果：以下为网页索引，可换英文曲名/歌手再试）'
+    : '';
+
+  const supplementNote = supplementalIntent
+    ? `（该查询属于${INTENT_LABELS[supplementalIntent]}类，已自动补充${INTENT_LABELS[supplementalIntent]}资源检索）`
+    : '';
+  const header = `检索「${query}」（${INTENT_LABELS[intent]}）返回 ${added.length} 条，当前合计 ${state.items.length} 条。${supplementNote}`;
+  return `${header}\n${lines.join('\n') || '（本次没有检索到结果）'}${missingHint}`;
+}
+
+/** 按意图优先并把资源卡与索引卡交错保留，避免条数截断把原生资源全部切掉 */
+export function prioritizeByIntent(
+  items: ContentItem[],
+  intent: Intent,
+  limit: number,
+): ContentItem[] {
+  const native = items.filter((item) => item.intent === intent);
+  const others = items.filter((item) => item.intent !== intent);
+  if (native.length === 0 || others.length === 0) return items.slice(0, limit);
+
+  const picked: ContentItem[] = [];
+  let nativeIndex = 0;
+  let otherIndex = 0;
+  while (picked.length < limit && (nativeIndex < native.length || otherIndex < others.length)) {
+    if (nativeIndex < native.length) picked.push(native[nativeIndex]!);
+    if (picked.length < limit && otherIndex < others.length) picked.push(others[otherIndex]!);
+    nativeIndex += 1;
+    otherIndex += 1;
+  }
+  return picked;
 }
 
 function runRecallMemoryTool(

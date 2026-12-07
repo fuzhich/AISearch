@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildAgentTools,
   executeAgentTool,
+  prioritizeByIntent,
   type AgentInput,
   type AgentToolState,
 } from '../core/agent/tools';
@@ -120,6 +121,72 @@ describe('executeAgentTool · search', () => {
     expect(state.effectiveQuery).toBe('黑洞 定义');
   });
 
+  it('音乐检索时资源卡与索引卡交错保留', async () => {
+    const articles: ContentItem[] = Array.from({ length: 10 }, (_, index) => ({
+      intent: 'article',
+      id: `art${index}`,
+      title: `文章${index}`,
+      url: `https://example.com/art${index}`,
+      source: 'Bing',
+    }));
+    const tracks: ContentItem[] = Array.from({ length: 3 }, (_, index) => ({
+      intent: 'audio',
+      id: `track${index}`,
+      title: `歌曲${index}`,
+      url: `https://example.com/track${index}`,
+      source: 'Audius',
+      provider: 'audius',
+      audioUrl: `https://example.com/track${index}.mp3`,
+    }));
+
+    const state = makeState();
+    await executeAgentTool(
+      call('search', { query: '周杰伦 音乐', intent: 'audio', limit: 6 }),
+      makeInput(),
+      state,
+      { search: async () => ({ items: [...articles, ...tracks], errors: [] }) },
+      3,
+    );
+
+    expect(state.items).toHaveLength(6);
+    expect(state.items.filter((item) => item.intent === 'audio')).toHaveLength(3);
+    expect(state.items.filter((item) => item.intent === 'article')).toHaveLength(3);
+  });
+
+  it('模型误用 article 时自动补充音乐资源', async () => {
+    const calls: string[] = [];
+    const track: ContentItem = {
+      intent: 'audio',
+      id: 'track1',
+      title: '歌曲1',
+      url: 'https://example.com/track1',
+      source: 'Audius',
+      provider: 'audius',
+      audioUrl: 'https://example.com/track1.mp3',
+    };
+    const state = makeState();
+    const output = await executeAgentTool(
+      call('search', { query: '周杰伦 音乐', intent: 'article', limit: 6 }),
+      makeInput(),
+      state,
+      {
+        search: async (_query, intent) => {
+          calls.push(intent);
+          return {
+            items: intent === 'audio' ? [track] : [article('a1', 'https://example.com/a1')],
+            errors: [],
+          };
+        },
+      },
+      3,
+    );
+
+    expect(calls).toEqual(['article', 'audio']);
+    expect(state.primaryIntent).toBe('audio');
+    expect(state.items.some((item) => item.intent === 'audio')).toBe(true);
+    expect(output).toContain('自动补充');
+  });
+
   it('超过检索次数上限时拒绝执行', async () => {
     const state = makeState();
     state.searches = 2;
@@ -132,6 +199,34 @@ describe('executeAgentTool · search', () => {
     );
     expect(output).toContain('上限');
     expect(state.searches).toBe(2);
+  });
+});
+
+describe('prioritizeByIntent', () => {
+  it('意图资源优先且与索引卡交错，截断不丢资源', () => {
+    const items: ContentItem[] = [
+      ...Array.from({ length: 5 }, (_, index): ContentItem => ({
+        intent: 'article',
+        id: `a${index}`,
+        title: `文章${index}`,
+        url: `https://example.com/a${index}`,
+        source: 'Bing',
+      })),
+      ...Array.from({ length: 2 }, (_, index): ContentItem => ({
+        intent: 'audio',
+        id: `m${index}`,
+        title: `音乐${index}`,
+        url: `https://example.com/m${index}`,
+        source: 'Audius',
+        provider: 'audius',
+        audioUrl: `https://example.com/m${index}.mp3`,
+      })),
+    ];
+    const picked = prioritizeByIntent(items, 'audio', 4);
+    expect(picked).toHaveLength(4);
+    expect(picked[0]!.intent).toBe('audio');
+    expect(picked.filter((item) => item.intent === 'audio')).toHaveLength(2);
+    expect(picked.filter((item) => item.intent === 'article')).toHaveLength(2);
   });
 });
 
