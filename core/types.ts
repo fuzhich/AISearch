@@ -15,6 +15,10 @@ export interface IntentResult {
   confidence: number;
   source: 'llm' | 'rule';
   reason?: string;
+  /** 结合上下文改写后的独立查询（LLM 模式） */
+  rewrittenQuery?: string;
+  /** 是否承接了历史搜索上下文（LLM 模式） */
+  usedContext?: boolean;
 }
 
 interface BaseItem {

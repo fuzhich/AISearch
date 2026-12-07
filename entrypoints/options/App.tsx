@@ -6,6 +6,7 @@ import {
   saveSettings,
   type Settings,
 } from '../../shared/storage';
+import { clearMemory } from '../../shared/memory';
 
 const CUSTOM_MODEL = '__custom__';
 
@@ -14,6 +15,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [customModel, setCustomModel] = useState(false);
+  const [memoryCleared, setMemoryCleared] = useState(false);
 
   useEffect(() => {
     void getSettings().then((stored) => {
@@ -127,14 +129,43 @@ export default function App() {
         )}
 
         {!usesLlm && <p className="hint">当前为规则识别模式，无需 API Key。</p>}
+      </section>
 
+      <section>
+        <h2>上下文记忆（AI 记忆）</h2>
+        <p className="hint">
+          开启后，最近 10 次搜索会保存在本机，并作为后续查询的上下文。例如先搜「黑洞」，再搜「它的视频」，LLM
+          会把查询改写为「黑洞 视频」再检索。规则模式下只保存记忆，不做改写。
+        </p>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={settings.memoryEnabled}
+            onChange={(event) => setSettings({ ...settings, memoryEnabled: event.target.checked })}
+          />
+          启用上下文记忆
+        </label>
         <div className="actions">
-          <button type="button" className="primary" onClick={() => void save()}>
-            保存
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              void clearMemory().then(() => setMemoryCleared(true));
+            }}
+          >
+            清空记忆
           </button>
-          {saved && <span className="saved">已保存</span>}
+          {memoryCleared && <span className="saved">已清空</span>}
         </div>
       </section>
+
+      <div className="actions page-actions">
+        <button type="button" className="primary" onClick={() => void save()}>
+          保存
+        </button>
+        {saved && <span className="saved">已保存</span>}
+        <span className="hint page-hint">记忆开关与 LLM 配置一起保存</span>
+      </div>
 
       <section>
         <h2>关于</h2>

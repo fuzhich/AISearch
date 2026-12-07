@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
+import { getMemory, type SearchRecord } from '../../shared/memory';
 import { getSettings } from '../../shared/storage';
 
 export default function App() {
   const [query, setQuery] = useState('');
   const [llmReady, setLlmReady] = useState(false);
+  const [recent, setRecent] = useState<SearchRecord[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -12,10 +14,11 @@ export default function App() {
     void getSettings().then((settings) => {
       setLlmReady(Boolean(settings.provider !== 'off' && settings.apiKey && settings.baseUrl && settings.model));
     });
+    void getMemory().then((records) => setRecent(records.slice(0, 5)));
   }, []);
 
-  async function openResults() {
-    const trimmed = query.trim();
+  async function openResults(queryOverride?: string) {
+    const trimmed = (queryOverride ?? query).trim();
     if (!trimmed) return;
     const url = `${browser.runtime.getURL('/results.html')}?q=${encodeURIComponent(trimmed)}`;
     await browser.tabs.create({ url });
@@ -48,7 +51,26 @@ export default function App() {
           搜索
         </button>
       </div>
-      <footer>{llmReady ? '意图识别：LLM 模式' : '意图识别：规则模式（可在设置中启用 LLM）'}</footer>
+
+      {recent.length > 0 && (
+        <div className="recent">
+          <span className="recent-label">最近搜索（作为 AI 上下文）</span>
+          <div className="recent-chips">
+            {recent.map((record) => (
+              <button
+                key={`${record.timestamp}-${record.query}`}
+                type="button"
+                className="chip"
+                onClick={() => void openResults(record.query)}
+              >
+                {record.query}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <footer>{llmReady ? '意图识别：LLM 模式（支持上下文改写）' : '意图识别：规则模式（可在设置中启用 LLM）'}</footer>
     </main>
   );
 }

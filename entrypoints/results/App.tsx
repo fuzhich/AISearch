@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { browser } from 'wxt/browser';
 import { INTENT_LABELS, type ContentItem, type IntentResult, type SearchResult } from '../../core/types';
 import { buildSections } from '../../core/render/sections';
+import { clearMemory } from '../../shared/memory';
 import { sendMessage } from '../../shared/messaging';
 import { ArticleCard } from '../../ui/ArticleCard';
 import { ImageCard } from '../../ui/ImageCard';
@@ -17,6 +18,7 @@ export default function App() {
   const [intentResult, setIntentResult] = useState<IntentResult | null>(null);
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
   const [error, setError] = useState('');
+  const [memoryCleared, setMemoryCleared] = useState(false);
 
   useEffect(() => {
     if (!query) {
@@ -40,13 +42,16 @@ export default function App() {
       setStage('error');
       return;
     }
-    setIntentResult(classifyResponse.data);
+    const intent = classifyResponse.data;
+    setIntentResult(intent);
     setStage('searching');
 
+    const effectiveQuery = intent.rewrittenQuery?.trim() || q;
     const searchResponse = await sendMessage<SearchResult>({
       type: 'search',
       query: q,
-      intent: classifyResponse.data.intent,
+      effectiveQuery,
+      intent: intent.intent,
     });
     if (!searchResponse.ok) {
       setError(searchResponse.error);
@@ -99,7 +104,22 @@ export default function App() {
             <span className="intent-source">
               {intentResult.source === 'llm' ? 'LLM 识别' : '规则识别'}
             </span>
+            {intentResult.usedContext && intentResult.rewrittenQuery && (
+              <span className="context-rewrite">已结合上文：「{intentResult.rewrittenQuery}」</span>
+            )}
             {intentResult.reason && <span className="intent-reason">{intentResult.reason}</span>}
+            <span className="intent-actions">
+              <button
+                type="button"
+                className="link"
+                disabled={memoryCleared}
+                onClick={() => {
+                  void clearMemory().then(() => setMemoryCleared(true));
+                }}
+              >
+                {memoryCleared ? '记忆已清除' : '清除记忆'}
+              </button>
+            </span>
           </div>
         )}
 

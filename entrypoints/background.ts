@@ -1,6 +1,8 @@
 import { defineBackground } from 'wxt/utils/define-background';
 import type { MessageResponse, ExtensionMessage } from '../shared/messaging';
 import { getSettings } from '../shared/storage';
+import { addMemory, getMemory } from '../shared/memory';
+import { selectContextQueries } from '../core/intent/context';
 import { classifyQuery } from '../core/intent/classifier';
 import { searchByIntent } from '../core/search/registry';
 
@@ -22,10 +24,22 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
   switch (message?.type) {
     case 'classify': {
       const settings = await getSettings();
-      return { ok: true, data: await classifyQuery(message.query, settings) };
+      const history = settings.memoryEnabled ? selectContextQueries(await getMemory()) : [];
+      return { ok: true, data: await classifyQuery(message.query, settings, history) };
     }
-    case 'search':
-      return { ok: true, data: await searchByIntent(message.query, message.intent) };
+    case 'search': {
+      const settings = await getSettings();
+      const data = await searchByIntent(message.effectiveQuery, message.intent);
+      if (settings.memoryEnabled && !/^demo$/i.test(message.query.trim())) {
+        await addMemory({
+          query: message.query,
+          effectiveQuery: message.effectiveQuery,
+          intent: message.intent,
+          timestamp: Date.now(),
+        });
+      }
+      return { ok: true, data };
+    }
     default:
       return { ok: false, error: `未知消息类型: ${JSON.stringify(message)}` };
   }

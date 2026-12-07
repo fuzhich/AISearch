@@ -58,6 +58,37 @@ label input.readonly {
 
 .actions { display: flex; align-items: center; gap: 12px; }
 
+.page-actions { margin: 0 0 18px; padding: 0 4px; }
+
+.page-hint { margin: 0; }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #374151;
+  margin-bottom: 14px;
+}
+
+.checkbox-row input {
+  display: inline-block;
+  width: auto;
+  margin: 0;
+}
+
+.secondary {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  color: #374151;
+  border-radius: 8px;
+  font-size: 13px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.secondary:hover { border-color: #94a3b8; }
+
 .primary {
   border: none;
   border-radius: 8px;

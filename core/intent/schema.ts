@@ -15,6 +15,8 @@ const rawIntentSchema = z.object({
   intent: z.string(),
   confidence: z.number().min(0).max(1).optional(),
   reason: z.string().optional(),
+  rewrittenQuery: z.string().optional(),
+  usedContext: z.boolean().optional(),
 });
 
 export function normalizeIntent(value: string): Intent | null {
@@ -36,10 +38,13 @@ export function parseLlmIntent(rawText: string): IntentResult {
   const parsed = rawIntentSchema.parse(json);
   const intent = normalizeIntent(parsed.intent);
   if (!intent) throw new Error(`无法识别的意图: ${parsed.intent}`);
+  const rewrittenQuery = parsed.rewrittenQuery?.trim();
   return {
     intent,
     confidence: parsed.confidence ?? 0.7,
     source: 'llm',
     reason: parsed.reason,
+    rewrittenQuery: rewrittenQuery || undefined,
+    usedContext: parsed.usedContext ?? false,
   };
 }

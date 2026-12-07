@@ -1,13 +1,17 @@
 import type { IntentResult } from '../types';
 import type { Settings } from '../../shared/storage';
 import { parseLlmIntent } from './schema';
-import { SYSTEM_PROMPT, buildUserPrompt } from './prompt';
+import { SYSTEM_PROMPT, buildContextUserPrompt } from './prompt';
 
 interface ChatCompletionResponse {
   choices?: { message?: { content?: string } }[];
 }
 
-export async function classifyWithLlm(query: string, settings: Settings): Promise<IntentResult> {
+export async function classifyWithLlm(
+  query: string,
+  settings: Settings,
+  history: string[],
+): Promise<IntentResult> {
   const baseUrl = settings.baseUrl.replace(/\/+$/, '');
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
@@ -21,7 +25,7 @@ export async function classifyWithLlm(query: string, settings: Settings): Promis
       max_tokens: 1024,
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: buildUserPrompt(query) },
+        { role: 'user', content: buildContextUserPrompt(query, history) },
       ],
     }),
     signal: AbortSignal.timeout(15000),

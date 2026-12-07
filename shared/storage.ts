@@ -5,6 +5,7 @@ export interface Settings {
   baseUrl: string;
   apiKey: string;
   model: string;
+  memoryEnabled: boolean;
 }
 
 export interface ProviderPreset {
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   baseUrl: '',
   apiKey: '',
   model: '',
+  memoryEnabled: true,
 };
 
 export async function getSettings(): Promise<Settings> {

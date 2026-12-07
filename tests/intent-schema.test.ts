@@ -4,7 +4,28 @@ import { normalizeIntent, parseLlmIntent, stripCodeFence } from '../core/intent/
 describe('parseLlmIntent', () => {
   it('解析纯 JSON 输出', () => {
     const result = parseLlmIntent('{"intent":"video","confidence":0.92,"reason":"想看视频"}');
-    expect(result).toEqual({ intent: 'video', confidence: 0.92, source: 'llm', reason: '想看视频' });
+    expect(result).toEqual({
+      intent: 'video',
+      confidence: 0.92,
+      source: 'llm',
+      reason: '想看视频',
+      rewrittenQuery: undefined,
+      usedContext: false,
+    });
+  });
+
+  it('解析上下文改写字段', () => {
+    const result = parseLlmIntent(
+      '{"intent":"video","confidence":0.9,"rewrittenQuery":"黑洞 视频","usedContext":true}',
+    );
+    expect(result.rewrittenQuery).toBe('黑洞 视频');
+    expect(result.usedContext).toBe(true);
+  });
+
+  it('无改写字段时 usedContext 默认 false', () => {
+    const result = parseLlmIntent('{"intent":"article"}');
+    expect(result.usedContext).toBe(false);
+    expect(result.rewrittenQuery).toBeUndefined();
   });
 
   it('解析带 markdown 代码围栏的 JSON', () => {

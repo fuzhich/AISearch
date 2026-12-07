@@ -109,6 +109,29 @@ main {
   white-space: nowrap;
 }
 
+.context-rewrite {
+  font-size: 12px;
+  color: #0e7490;
+  background: #ecfeff;
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 320px;
+}
+
+.intent-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.intent-actions .link:disabled {
+  color: #cbd5e1;
+  cursor: default;
+}
+
 .loading {
   display: flex;
   align-items: center;
