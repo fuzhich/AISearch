@@ -106,4 +106,10 @@ describe('parseAnswerText', () => {
   it('缺少 answer 抛错', () => {
     expect(() => parseAnswerText('{"followUps":[]}')).toThrow();
   });
+
+  it('纯文本回答兜底', () => {
+    const result = parseAnswerText('图中的人物是五条悟。');
+    expect(result.answer).toBe('图中的人物是五条悟。');
+    expect(result.followUps).toEqual([]);
+  });
 });

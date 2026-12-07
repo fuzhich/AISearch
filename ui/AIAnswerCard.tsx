@@ -6,11 +6,20 @@ interface Props {
   loading: boolean;
   result: AnswerResult | null;
   guessQuery: string;
+  /** 没有回答时的兜底样式：搜索回合显示"猜你想搜"，非搜索回合显示不可用 */
+  fallback?: 'guess' | 'unavailable';
   onFollowUp: (query: string) => void;
   onCite: (index: number) => void;
 }
 
-export function AIAnswerCard({ loading, result, guessQuery, onFollowUp, onCite }: Props) {
+export function AIAnswerCard({
+  loading,
+  result,
+  guessQuery,
+  fallback = 'guess',
+  onFollowUp,
+  onCite,
+}: Props) {
   const [visible, setVisible] = useState(0);
 
   useEffect(() => {
@@ -52,7 +61,10 @@ export function AIAnswerCard({ loading, result, guessQuery, onFollowUp, onCite }
     return (
       <section className="ai-answer guess">
         <p className="guess-text">
-          <span className="ai-spark">✨</span> 我猜你想搜的是「{guessQuery}」
+          <span className="ai-spark">✨</span>{' '}
+          {fallback === 'unavailable'
+            ? 'AI 回答暂时不可用，请稍后重试或检查设置中的 LLM 配置'
+            : `我猜你想搜的是「${guessQuery}」`}
         </p>
       </section>
     );

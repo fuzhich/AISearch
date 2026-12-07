@@ -54,6 +54,12 @@ async function handleMessage(message: ExtensionMessage): Promise<MessageResponse
             source: stored.item.source,
             url: stored.item.url,
             excerpt: stored.item.intent === 'article' ? stored.item.excerpt : undefined,
+            imageUrl:
+              stored.item.intent === 'image'
+                ? (stored.item.thumbnailUrl ?? stored.item.imageUrl)
+                : stored.item.intent === 'video'
+                  ? stored.item.coverUrl
+                  : undefined,
           }))
         : [];
       const data = await answerQuestion(settings, message.query, message.items, {

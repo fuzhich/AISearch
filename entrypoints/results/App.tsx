@@ -183,6 +183,7 @@ export default function App() {
     if (answerResponse.ok) {
       updateTurn(id, { answer: answerResponse.data, answerLoading: false });
     } else {
+      console.warn('[AISearch] AI 回答生成失败:', answerResponse.error);
       updateTurn(id, { answerLoading: false });
     }
   }
@@ -268,6 +269,7 @@ export default function App() {
       loading={turn.status === 'done' && turn.answerLoading}
       result={turn.answer ?? null}
       guessQuery={turn.effectiveQuery ?? turn.query}
+      fallback={turn.searched === false ? 'unavailable' : 'guess'}
       onFollowUp={(question) => void ask(question)}
       onCite={(index) => handleCite(turn, index)}
     />
